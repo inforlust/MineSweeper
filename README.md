@@ -1,2 +1,29 @@
 # MineSweeper
 Do not push mine and open the rest of the blocks. If, ever, you can pick a flag.
+
+
+## 機能
+- 難易度:初級 9×9・地雷10 / 中級 16×16・地雷40 / 上級 16×30・地雷99(縦画面用、スクロール)
+- 最初のタップでは必ず地雷を踏まない(周囲8マスも安全)
+- タップで開く、長押しで旗(「旗を立てる」モードに切り替えると逆)
+- 数字マスをタップすると、旗の数が合っていれば周りを一括で開く
+- タイマー、残り地雷数、難易度ごとのベストタイム保存、触覚フィードバック
+
+## 実行方法(Mac + Xcode 15 以降が必要)
+
+### A. XcodeGen を使う
+```bash
+brew install xcodegen
+```
+```bash
+cd Minesweeper && xcodegen generate && open Minesweeper.xcodeproj
+```
+
+### B. 手動
+1. Xcode で File > New > Project > iOS App(Interface: SwiftUI)を作り、名前を `Minesweeper` にする
+2. 自動で作られた `ContentView.swift` と `MinesweeperApp.swift` を削除
+3. `Minesweeper/` フォルダ内の 4 つの .swift ファイルをプロジェクトにドラッグ
+
+### iPhone 実機で動かす
+iPhone を Mac に接続 → Signing & Capabilities で自分の Apple ID の Team を選ぶ → 実行先を iPhone にして ▶。
+iPhone 側で「設定 > 一般 > VPNとデバイス管理」から開発者を信頼し、「デベロッパモード」をオンにします。
