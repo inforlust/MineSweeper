@@ -266,6 +266,7 @@ private fun Controls(vm: GameViewModel, modifier: Modifier = Modifier) {
                     selected = vm.flagMode == mode,
                     onClick = { vm.flagMode = mode },
                     shape = SegmentedButtonDefaults.itemShape(i, 2),
+                    colors = segmentColors(),
                     icon = {},
                 ) { Text(label) }
             }
@@ -290,6 +291,8 @@ private fun ResultBanner(vm: GameViewModel) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = colors.surface.copy(alpha = 0.96f),
+        // 半透明の背景だと文字色が自動で決まらないので、明示する(ダークモードで文字が見えなくなるのを防ぐ)
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(24.dp).shadow(10.dp, RoundedCornerShape(20.dp)),
     ) {
         Column(
@@ -351,5 +354,20 @@ private fun CodeInputDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
         },
         confirmButton = { TextButton(onClick = { onSubmit(text) }) { Text("再現する") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
+    )
+}
+
+/** iOS の切り替えボタンに近い色(選ばれている側が白く浮く) */
+@Composable
+internal fun segmentColors(): androidx.compose.material3.SegmentedButtonColors {
+    val colors = LocalGameColors.current
+    val text = MaterialTheme.colorScheme.onSurface
+    return SegmentedButtonDefaults.colors(
+        activeContainerColor = colors.segmentSelected,
+        activeContentColor = text,
+        activeBorderColor = colors.segmentTrack,
+        inactiveContainerColor = colors.segmentTrack,
+        inactiveContentColor = text,
+        inactiveBorderColor = colors.segmentTrack,
     )
 }

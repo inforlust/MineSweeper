@@ -65,6 +65,7 @@ fun SettingsSheet(settings: AppSettings, onHapticChanged: () -> Unit, onDismiss:
                             selected = settings.cellSize == option,
                             onClick = { settings.cellSize = option },
                             shape = SegmentedButtonDefaults.itemShape(i, CellSizeOption.entries.size),
+                            colors = segmentColors(),
                             icon = {},
                         ) { Text(option.label) }
                     }
@@ -103,6 +104,7 @@ fun SettingsSheet(settings: AppSettings, onHapticChanged: () -> Unit, onDismiss:
                                 onHapticChanged() // 選んだ強さを試しに鳴らす
                             },
                             shape = SegmentedButtonDefaults.itemShape(i, HapticLevel.entries.size),
+                            colors = segmentColors(),
                             icon = {},
                         ) { Text(level.label) }
                     }
