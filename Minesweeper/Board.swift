@@ -81,7 +81,11 @@ struct Board {
     /// 盤面が変わるたびに増える。画面側はこれが変わったときだけ描き直す
     private(set) var version = 0
 
-    init(rows: Int, columns: Int, mines: Int) {
+    /// 地雷の配置を決める乱数のシード(同じシード・同じ最初のマスなら同じ盤面になる)
+    let seed: UInt64
+
+    init(rows: Int, columns: Int, mines: Int, seed: UInt64 = .freshSeed()) {
+        self.seed = seed
         self.rows = rows
         self.columns = columns
         self.mineCount = min(mines, rows * columns - 1)
@@ -109,7 +113,8 @@ struct Board {
         if cells.count - excluded.count < mineCount {
             excluded = [index] // 盤面が狭すぎる場合はタップ位置のみ除外
         }
-        let candidates = cells.indices.filter { !excluded.contains($0) }.shuffled()
+        var generator = Xoshiro256StarStar(seed: seed)
+        let candidates = cells.indices.filter { !excluded.contains($0) }.shuffled(using: &generator)
         for i in candidates.prefix(mineCount) {
             cells[i].isMine = true
             for n in neighbors(of: i) {

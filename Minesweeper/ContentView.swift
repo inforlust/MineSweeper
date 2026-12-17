@@ -154,6 +154,10 @@ struct ResultBanner: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+            Text("シード \(game.board.seed.seedText)")
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
             Button("もう一度", action: game.newGame)
                 .buttonStyle(.borderedProminent)
                 .padding(.top, 4)
