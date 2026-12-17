@@ -60,7 +60,8 @@ final class BoardScrollView: UIScrollView {
         set { longPress.minimumPressDuration = newValue }
     }
 
-    let spacing: CGFloat = 2
+    /// マスどうしのすき間(レトロはすき間なく並べる)
+    var spacing: CGFloat { theme.palette.isBeveled ? 0 : 2 }
     let padding: CGFloat = 8
     private(set) var board: Board?
     /// 実際に描くマスの大きさ(= 100% のときの大きさ × 拡大率)
@@ -134,6 +135,7 @@ final class BoardScrollView: UIScrollView {
     func setTheme(_ newTheme: AppTheme) {
         guard newTheme != theme else { return }
         theme = newTheme
+        relayoutBoard()
         canvas.themeDidChange()
     }
 
@@ -445,6 +447,7 @@ final class BoardCanvasView: UIView {
 
     func themeDidChange() {
         cachedSize = -1
+        pixelKey = nil
         setNeedsDisplay()
     }
 
@@ -454,6 +457,10 @@ final class BoardCanvasView: UIView {
         let size = owner.cellSize
         let pitch = size + owner.spacing
         let padding = owner.padding
+        if palette.isBeveled {
+            drawPixelBoard(rect, board: board, palette: palette, context: context)
+            return
+        }
         prepareImages(for: size, palette: palette)
 
         // 盤面の座標で描く
@@ -622,5 +629,109 @@ final class BoardCanvasView: UIView {
         wrongFlagImage = symbol("xmark", scale: 0.55, color: palette.wrongFlag, weight: .bold)
         mineImage = symbol("circle.hexagongrid.fill", scale: 0.55, color: palette.mine)
         explodedMineImage = symbol("circle.hexagongrid.fill", scale: 0.55, color: palette.mineOnExploded)
+    }
+
+    // MARK: レトロ(ドット絵)
+
+    private var pixelKey: (dot: CGFloat, scale: CGFloat)?
+    private var pixelNumbers: [UIImage] = []
+    private var pixelFlag: UIImage?
+    private var pixelCross: UIImage?
+    private var pixelMine: UIImage?
+    private var pixelExplodedMine: UIImage?
+
+    private func preparePixelImages(dot: CGFloat, scale: CGFloat, palette: ThemePalette) {
+        if let key = pixelKey, key.dot == dot, key.scale == scale { return }
+        pixelKey = (dot, scale)
+        let light = palette.bevelLight ?? .white
+        pixelNumbers = PixelArt.digits.enumerated().map { i, art in
+            PixelArt.image(art, dot: dot, scale: scale) { _ in palette.numbers[i] }
+        }
+        pixelFlag = PixelArt.image(PixelArt.flag, dot: dot, scale: scale) { $0 == "F" ? palette.flag : palette.mine }
+        pixelMine = PixelArt.image(PixelArt.mine, dot: dot, scale: scale) { $0 == "W" ? light : palette.mine }
+        pixelExplodedMine = PixelArt.image(PixelArt.mine, dot: dot, scale: scale) { $0 == "W" ? light : palette.mineOnExploded }
+        if let pixelMine {
+            pixelCross = PixelArt.overlay(pixelMine, PixelArt.image(PixelArt.cross, dot: dot, scale: scale) { _ in palette.wrongFlag })
+        }
+    }
+
+    /// レトロの盤面:開いていないマスは 2 ドットの階段の縁、開いたマスは平らな面と上・左の 1 ドットの線
+    private func drawPixelBoard(_ rect: CGRect, board: Board, palette: ThemePalette, context: CGContext) {
+        guard let owner else { return }
+        let size = owner.cellSize
+        let pitch = size + owner.spacing
+        let padding = owner.padding
+        let scale = window?.screen.scale ?? traitCollection.displayScale
+        let dot = PixelArt.dot(forCell: size, scale: max(scale, 1))
+        let showSymbols = size >= 9
+        if showSymbols { preparePixelImages(dot: dot, scale: max(scale, 1), palette: palette) }
+
+        let origin = frame.origin
+        context.translateBy(x: -origin.x, y: -origin.y)
+        let area = rect.offsetBy(dx: origin.x, dy: origin.y)
+        let firstColumn = max(Int(floor((area.minX - padding) / pitch)), 0)
+        let lastColumn = min(Int(floor((area.maxX - padding) / pitch)), board.columns - 1)
+        let firstRow = max(Int(floor((area.minY - padding) / pitch)), 0)
+        let lastRow = min(Int(floor((area.maxY - padding) / pitch)), board.rows - 1)
+        guard firstColumn <= lastColumn, firstRow <= lastRow else { return }
+
+        let hidden = CGMutablePath()
+        let revealed = CGMutablePath()
+        let exploded = CGMutablePath()
+        let grid = CGMutablePath()
+        let light = CGMutablePath()
+        let dark = CGMutablePath()
+        var symbols: [(UIImage, CGRect)] = []
+        let gameOver = board.status == .lost
+
+        for row in firstRow...lastRow {
+            for column in firstColumn...lastColumn {
+                let index = row * board.columns + column
+                let cell = board.cells[index]
+                let r = CGRect(x: padding + CGFloat(column) * pitch, y: padding + CGFloat(row) * pitch, width: size, height: size)
+                switch cell.state {
+                case .hidden, .flagged:
+                    hidden.addRect(r)
+                    PixelArt.addBevel(light: light, dark: dark, rect: r, dot: dot, dots: PixelArt.bevelDots)
+                    if cell.state == .flagged, showSymbols {
+                        let image = (gameOver && !cell.isMine) ? pixelCross : pixelFlag
+                        if let image { symbols.append((image, r)) }
+                    }
+                case .revealed:
+                    (board.explodedIndex == index ? exploded : revealed).addRect(r)
+                    grid.addRect(CGRect(x: r.minX, y: r.minY, width: size, height: dot))
+                    grid.addRect(CGRect(x: r.minX, y: r.minY, width: dot, height: size))
+                    guard showSymbols else { continue }
+                    if cell.isMine {
+                        let image = board.explodedIndex == index ? pixelExplodedMine : pixelMine
+                        if let image { symbols.append((image, r)) }
+                    } else if cell.adjacentMines > 0 {
+                        symbols.append((pixelNumbers[cell.adjacentMines - 1], r))
+                    }
+                }
+            }
+        }
+
+        func fill(_ path: CGPath, _ color: UIColor?) {
+            guard let color else { return }
+            context.addPath(path)
+            context.setFillColor(color.cgColor)
+            context.fillPath()
+        }
+        context.setShouldAntialias(false)
+        fill(revealed, palette.revealedCell)
+        fill(exploded, palette.exploded)
+        fill(grid, palette.revealedBorder)
+        fill(hidden, palette.hiddenCell)
+        fill(light, palette.bevelLight)
+        fill(dark, palette.bevelDark)
+        context.interpolationQuality = .none
+        for (image, r) in symbols {
+            let s = image.size
+            // 画素の位置にそろえて、ドットがにじまないようにする
+            let x = (round((r.midX - s.width / 2) * scale)) / scale
+            let y = (round((r.midY - s.height / 2) * scale)) / scale
+            image.draw(in: CGRect(x: x, y: y, width: s.width, height: s.height))
+        }
     }
 }

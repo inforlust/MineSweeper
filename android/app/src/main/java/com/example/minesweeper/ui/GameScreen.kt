@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
@@ -239,6 +240,18 @@ private fun Header(vm: GameViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun Counter(symbol: String, value: Int, description: String) {
     val colors = LocalGameColors.current
+    if (colors.isBeveled) {
+        // レトロ:ドットで組んだ電光表示(消えている棒もうっすら見える)
+        Box(
+            Modifier
+                .themedPanel(colors, fill = colors.counterBackground, sunken = true)
+                .padding(horizontal = 8.dp, vertical = 7.dp)
+                .semantics(mergeDescendants = true) { contentDescription = "$description $value" },
+        ) {
+            SegmentDisplay("%03d".format(value.coerceIn(-99, 99_999)), colors.counterText)
+        }
+        return
+    }
     Row(
         Modifier
             .themedPanel(colors, fill = colors.counterBackground, sunken = true)
@@ -337,7 +350,7 @@ private fun ResultBanner(vm: GameViewModel) {
     Column(
         Modifier
             .padding(24.dp)
-            .shadow(12.dp, MaterialTheme.shapes.large)
+            .shadow(12.dp, if (colors.isBeveled) RectangleShape else MaterialTheme.shapes.large)
             .themedPanel(colors, cornerRadius = 20.dp)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

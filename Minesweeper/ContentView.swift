@@ -146,6 +146,21 @@ struct Counter: View {
     let palette: ThemePalette
 
     var body: some View {
+        if palette.isBeveled {
+            // レトロ:ドットで組んだ電光表示(消えている棒もうっすら見える)
+            SegmentDisplay(text: String(format: "%03d", max(min(value, 99_999), -99)), color: palette.counterText)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 7)
+                .themedPanel(palette, fill: palette.counterBackground, sunken: true)
+                .accessibilityElement()
+                .accessibilityLabel(systemImage == "timer" ? "経過時間" : "残りの地雷")
+                .accessibilityValue("\(value)")
+        } else {
+            standard
+        }
+    }
+
+    private var standard: some View {
         HStack(spacing: 6) {
             Image(systemName: systemImage)
                 .foregroundStyle(Color(palette.counterText))

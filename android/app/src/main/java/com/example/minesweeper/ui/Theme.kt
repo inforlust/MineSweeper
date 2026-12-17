@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.minesweeper.AppTheme
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -110,32 +111,32 @@ val ModernColors = GameColors(
 )
 
 val RetroColors = GameColors(
-    background = Color(0xFFC4C0B6),
+    background = Color(0xFFB9BAB7),
     pattern = null,
     glowCenter = null,
-    surface = Color(0xFFD6D2C8),
-    panelBorder = Color(0xFF8A857A),
-    bevelLight = Color(0xFFF7F5EF),
-    bevelDark = Color(0xFF77726A),
-    text = Color(0xFF1E1C18),
-    secondaryText = Color(0xFF4F4B44),
-    accent = Color(0xFF1D4E9E),
+    surface = Color(0xFFC7C8C5),
+    panelBorder = Color(0xFF8A8B88),
+    bevelLight = Color(0xFFFAFAF7),
+    bevelDark = Color(0xFF6C6D6A),
+    text = Color(0xFF191919),
+    secondaryText = Color(0xFF4A4B48),
+    accent = Color(0xFF1C3FD4),
     onAccent = Color.White,
-    counterText = Color(0xFFFFB000),
-    counterBackground = Color(0xFF1A1406),
+    counterText = Color(0xFFFF3D21),
+    counterBackground = Color(0xFF160606),
     glow = false,
-    hiddenCell = Color(0xFFD6D2C8),
-    hiddenBorder = Color(0xFF8A857A),
-    revealedCell = Color(0xFFB8B4AA),
-    revealedBorder = Color(0xFF8E8A80),
-    exploded = Color(0xFFE0442E),
-    flag = Color(0xFFC8321E),
-    mine = Color(0xFF1E1C18),
-    mineOnExploded = Color(0xFF1E1C18),
-    wrongFlag = Color(0xFFC8321E),
-    numbers = listOf(0xFF1F4FBF, 0xFF2E7D32, 0xFFC62828, 0xFF3F2A9E, 0xFF8D3B1F, 0xFF00838F, 0xFF6A1B9A, 0xFF424242).map { Color(it) },
-    segmentTrack = Color(0xFFB8B4AA),
-    segmentSelected = Color(0xFFE8E5DD),
+    hiddenCell = Color(0xFFC7C8C5),
+    hiddenBorder = Color(0xFF8A8B88),
+    revealedCell = Color(0xFFB4B5B2),
+    revealedBorder = Color(0xFF8A8B88),
+    exploded = Color(0xFFE5341F),
+    flag = Color(0xFFD9271B),
+    mine = Color(0xFF191919),
+    mineOnExploded = Color(0xFF191919),
+    wrongFlag = Color(0xFFD9271B),
+    numbers = listOf(0xFF1C3FD4, 0xFF1B7A22, 0xFFD2271D, 0xFF16298A, 0xFF7D1913, 0xFF0E7D7B, 0xFF1A1A1A, 0xFF5C5D5E).map { Color(it) },
+    segmentTrack = Color(0xFFB4B5B2),
+    segmentSelected = Color(0xFFD4D5D2),
     cornerRatio = 0f,
     monospacedNumbers = true,
     dark = false,
@@ -237,7 +238,13 @@ fun Modifier.themedPanel(
             .background(fill, shape)
             .drawWithContent {
                 drawContent()
-                drawBevel(if (sunken) dark else light, if (sunken) light else dark, 3.dp.toPx())
+                // ドットの階段になった太い縁(2 ドット)
+                val dot = max(1f, kotlin.math.floor(2.dp.toPx()))
+                val lightPath = Path()
+                val darkPath = Path()
+                pixelBevel(lightPath, darkPath, 0f, 0f, size.width, size.height, dot, 2)
+                drawPath(lightPath, if (sunken) dark else light)
+                drawPath(darkPath, if (sunken) light else dark)
             }
     } else {
         this
