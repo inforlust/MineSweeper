@@ -1,8 +1,12 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @StateObject private var game = GameModel()
     @State private var showSettings = false
+    @State private var showCodeInput = false
+    @State private var codeInput = ""
+    @State private var codeError = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -32,6 +36,15 @@ struct ContentView: View {
                 Spacer()
 
                 Button {
+                    codeInput = ""
+                    showCodeInput = true
+                } label: {
+                    Image(systemName: "number.square")
+                        .font(.title3)
+                }
+                .accessibilityLabel("盤面コードを入力")
+
+                Button {
                     showSettings = true
                 } label: {
                     Image(systemName: "gearshape")
@@ -40,6 +53,11 @@ struct ContentView: View {
                 .accessibilityLabel("設定")
             }
             .padding(.horizontal)
+            .alert("盤面コードが読み取れません", isPresented: $codeError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("例のような形(S-1A2B-3C4D-5E6F-7081-5.12)か、16 桁までのシードを入力してください。")
+            }
 
             HeaderView(game: game)
                 .padding(.horizontal)
@@ -57,6 +75,21 @@ struct ContentView: View {
             }
         }
         .animation(.easeOut(duration: 0.25), value: game.status)
+        .alert("盤面コードを入力", isPresented: $showCodeInput) {
+            TextField("S-1A2B-3C4D-5E6F-7081-5.12", text: $codeInput)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .font(.body.monospaced())
+            Button("再現する") {
+                if let code = BoardCode(parsing: codeInput), game.play(code: code) {
+                    return
+                }
+                codeError = true
+            }
+            Button("キャンセル", role: .cancel) {}
+        } message: {
+            Text("結果画面の盤面コードを入れると、同じ地雷の配置で遊べます。シードだけ入れた場合は今の難易度で、最初にタップしたマスから配置が決まります。")
+        }
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .presentationDetents([.medium, .large])
@@ -138,6 +171,7 @@ struct ControlsView: View {
 
 struct ResultBanner: View {
     @ObservedObject var game: GameModel
+    @State private var copied = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -154,10 +188,26 @@ struct ResultBanner: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            Text("シード \(game.board.seed.seedText)")
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
+            if game.isReplay {
+                Text("盤面コードから再現したため、ベスト記録には数えません")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let code = game.boardCode {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("盤面コード").font(.caption2).foregroundStyle(.secondary)
+                        Text(code).font(.caption.monospaced()).textSelection(.enabled)
+                    }
+                    Button {
+                        UIPasteboard.general.string = code
+                        copied = true
+                    } label: {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    }
+                    .accessibilityLabel(copied ? "コピーしました" : "盤面コードをコピー")
+                }
+            }
             Button("もう一度", action: game.newGame)
                 .buttonStyle(.borderedProminent)
                 .padding(.top, 4)

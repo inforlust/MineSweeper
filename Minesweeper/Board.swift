@@ -16,6 +16,17 @@ enum Difficulty: String, CaseIterable, Identifiable {
         }
     }
 
+    /// 盤面コードで使う短い記号
+    var code: String {
+        switch self {
+        case .veryEasy: return "VE"
+        case .easy: return "E"
+        case .standard: return "S"
+        case .hard: return "H"
+        case .ultra: return "U"
+        }
+    }
+
     /// 例:「16×30・地雷99」
     var detail: String { "\(columns)×\(rows)・地雷\(mines)" }
 
@@ -80,6 +91,8 @@ struct Board {
     private(set) var revealedCount = 0
     /// 盤面が変わるたびに増える。画面側はこれが変わったときだけ描き直す
     private(set) var version = 0
+    /// 最初に開いたマス(地雷の配置はシードとこのマスで決まる)
+    private(set) var firstIndex: Int?
 
     /// 地雷の配置を決める乱数のシード(同じシード・同じ最初のマスなら同じ盤面になる)
     let seed: UInt64
@@ -114,7 +127,8 @@ struct Board {
             excluded = [index] // 盤面が狭すぎる場合はタップ位置のみ除外
         }
         var generator = Xoshiro256StarStar(seed: seed)
-        let candidates = cells.indices.filter { !excluded.contains($0) }.shuffled(using: &generator)
+        var candidates = cells.indices.filter { !excluded.contains($0) }
+        candidates.reproducibleShuffle(using: &generator)
         for i in candidates.prefix(mineCount) {
             cells[i].isMine = true
             for n in neighbors(of: i) {
@@ -128,6 +142,7 @@ struct Board {
     mutating func reveal(_ index: Int) -> Bool {
         guard status == .ready || status == .playing else { return false }
         if status == .ready {
+            firstIndex = index
             placeMines(avoiding: index)
             status = .playing
         }

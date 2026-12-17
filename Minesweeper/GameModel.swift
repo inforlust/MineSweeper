@@ -7,6 +7,8 @@ final class GameModel: ObservableObject {
     @Published private(set) var elapsed = 0
     @Published private(set) var isNewRecord = false
     @Published var flagMode = false
+    /// 盤面コードから再現したゲームか(配置が分かっているので、ベスト記録には数えない)
+    @Published private(set) var isReplay = false
     @Published var difficulty: Difficulty {
         didSet {
             UserDefaults.standard.set(difficulty.rawValue, forKey: "difficulty")
@@ -31,11 +33,42 @@ final class GameModel: ObservableObject {
     }
 
     func newGame() {
+        startBoard(seed: .freshSeed())
+    }
+
+    private func startBoard(seed: UInt64) {
         stopTimer()
         elapsed = 0
         isNewRecord = false
+        isReplay = false
         flagMode = false
-        board = Board(rows: difficulty.rows, columns: difficulty.columns, mines: difficulty.mines)
+        board = Board(rows: difficulty.rows, columns: difficulty.columns, mines: difficulty.mines, seed: seed)
+    }
+
+    /// 今のゲームの盤面コード(最初のマスを開いたあとだけ)
+    var boardCode: String? {
+        guard let first = board.firstIndex else { return nil }
+        return BoardCode(difficulty: difficulty, seed: board.seed, firstIndex: first).text
+    }
+
+    /// 盤面コードの配置で遊ぶ。最初のマスが入っていれば、そこを自動で開いて同じ盤面にする。
+    /// 読み取れない・盤面の外のマスを指しているときは false
+    func play(code: BoardCode) -> Bool {
+        let target = code.difficulty ?? difficulty
+        var firstIndex: Int?
+        if let row = code.firstRow, let column = code.firstColumn {
+            guard row < target.rows, column < target.columns else { return false }
+            firstIndex = row * target.columns + column
+        }
+        if difficulty != target {
+            difficulty = target
+        }
+        startBoard(seed: code.seed)
+        isReplay = true
+        if let firstIndex {
+            open(firstIndex)
+        }
+        return true
     }
 
     /// 通常タップ:旗モードなら旗、そうでなければ開く
@@ -78,7 +111,7 @@ final class GameModel: ObservableObject {
             Haptics.result(won: true)
             let key = "best_\(difficulty.rawValue)"
             let best = UserDefaults.standard.integer(forKey: key)
-            if best == 0 || elapsed < best {
+            if !isReplay && (best == 0 || elapsed < best) {
                 UserDefaults.standard.set(max(elapsed, 1), forKey: key)
                 isNewRecord = true
             }

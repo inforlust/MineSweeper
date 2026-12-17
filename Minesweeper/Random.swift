@@ -67,3 +67,81 @@ extension UInt64 {
         }.joined(separator: "-")
     }
 }
+
+// MARK: - どの端末・どの iOS でも同じ結果になる混ぜ方
+
+extension Xoshiro256StarStar {
+    /// 0 ..< bound の整数を偏りなく返す(はみ出す端の値は捨てて引き直す)
+    mutating func nextInt(below bound: Int) -> Int {
+        precondition(bound > 0)
+        let n = UInt64(bound)
+        let threshold = (0 &- n) % n
+        while true {
+            let r = next()
+            if r >= threshold { return Int(r % n) }
+        }
+    }
+}
+
+extension Array {
+    /// Fisher–Yates 法で混ぜる。標準の shuffled() は中身が将来変わるかもしれないので、
+    /// 盤面コードで同じ配置を再現できるよう、手順を固定した自前の版を使う
+    mutating func reproducibleShuffle(using generator: inout Xoshiro256StarStar) {
+        guard count > 1 else { return }
+        for i in stride(from: count - 1, to: 0, by: -1) {
+            swapAt(i, generator.nextInt(below: i + 1))
+        }
+    }
+}
+
+// MARK: - 盤面コード
+
+/// 地雷の配置を再現するためのコード。例:S-1A2B-3C4D-5E6F-7081-5.12
+/// 「難易度 - シード(16 進 16 桁)- 最初に開いたマス(行.列)」
+struct BoardCode {
+    var difficulty: Difficulty?
+    var seed: UInt64
+    /// 最初に開いたマス(0 始まり)。シードだけ入力したときは nil
+    var firstRow: Int?
+    var firstColumn: Int?
+
+    init(difficulty: Difficulty, seed: UInt64, firstIndex: Int) {
+        self.difficulty = difficulty
+        self.seed = seed
+        self.firstRow = firstIndex / difficulty.columns
+        self.firstColumn = firstIndex % difficulty.columns
+    }
+
+    /// 入力された文字を読む。区切りの「-」や空白、大文字小文字の違いは気にしない。
+    /// シードだけ(例:1A2B3C4D5E6F7081)の入力も受け付ける
+    init?(parsing input: String) {
+        var text = input.uppercased()
+        for (from, to) in [(" ", ""), ("ー", "-"), ("−", "-"), ("‐", "-"), ("・", "-"), ("。", ".")] {
+            text = text.replacingOccurrences(of: from, with: to)
+        }
+        var tokens = text.split(separator: "-").map(String.init)
+        guard !tokens.isEmpty else { return nil }
+
+        if tokens.count > 1, let difficulty = Difficulty.allCases.first(where: { $0.code == tokens[0] }) {
+            self.difficulty = difficulty
+            tokens.removeFirst()
+        }
+        if let last = tokens.last, last.contains(".") {
+            let parts = last.split(separator: ".")
+            guard parts.count == 2, let row = Int(parts[0]), let column = Int(parts[1]),
+                  row >= 1, column >= 1 else { return nil }
+            firstRow = row - 1
+            firstColumn = column - 1
+            tokens.removeLast()
+        }
+        let hex = tokens.joined()
+        guard (1...16).contains(hex.count), let seed = UInt64(hex, radix: 16) else { return nil }
+        self.seed = seed
+    }
+
+    /// 表示用の文字(難易度と最初のマスが分かっているときだけ)
+    var text: String? {
+        guard let difficulty, let firstRow, let firstColumn else { return nil }
+        return "\(difficulty.code)-\(seed.seedText)-\(firstRow + 1).\(firstColumn + 1)"
+    }
+}
