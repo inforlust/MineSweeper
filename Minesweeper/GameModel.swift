@@ -62,20 +62,20 @@ final class GameModel: ObservableObject {
         if before == .ready && board.status == .playing { startTimer() }
         handleStatusChange()
         if board.status == .playing {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.open()
         }
     }
 
     private func flag(_ index: Int) {
         guard board.toggleFlag(index) else { return }
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Haptics.flag()
     }
 
     private func handleStatusChange() {
         switch board.status {
         case .won:
             stopTimer()
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.result(won: true)
             let key = "best_\(difficulty.rawValue)"
             let best = UserDefaults.standard.integer(forKey: key)
             if best == 0 || elapsed < best {
@@ -84,7 +84,7 @@ final class GameModel: ObservableObject {
             }
         case .lost:
             stopTimer()
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            Haptics.result(won: false)
         default:
             break
         }

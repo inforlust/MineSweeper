@@ -42,63 +42,7 @@ struct ContentView: View {
         .animation(.easeOut(duration: 0.25), value: game.status)
         .sheet(isPresented: $showSettings) {
             SettingsView()
-                .presentationDetents([.medium])
-        }
-    }
-}
-
-// MARK: - 設定(タッチ感度)
-
-enum TouchSettings {
-    static let longPressKey = "longPressDuration"
-    static let defaultLongPress = 0.3
-    static let range: ClosedRange<Double> = 0.15...1.0
-}
-
-struct SettingsView: View {
-    @AppStorage(TouchSettings.longPressKey) private var longPressDuration = TouchSettings.defaultLongPress
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("長押しの長さ")
-                            Spacer()
-                            Text(String(format: "%.2f 秒", longPressDuration))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                        Slider(value: $longPressDuration, in: TouchSettings.range, step: 0.05) {
-                            Text("長押しの長さ")
-                        } minimumValueLabel: {
-                            Text("敏感").font(.caption)
-                        } maximumValueLabel: {
-                            Text("ゆっくり").font(.caption)
-                        }
-                    }
-                } header: {
-                    Text("タッチ感度")
-                } footer: {
-                    Text("短くすると素早く旗(旗モードでは開く)の操作になりますが、タップのつもりが長押しと判定されやすくなります。")
-                }
-
-                Section {
-                    Button("初期値に戻す") {
-                        longPressDuration = TouchSettings.defaultLongPress
-                    }
-                    .disabled(abs(longPressDuration - TouchSettings.defaultLongPress) < 0.001)
-                }
-            }
-            .navigationTitle("設定")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完了") { dismiss() }
-                }
-            }
+                .presentationDetents([.medium, .large])
         }
     }
 }
@@ -156,15 +100,20 @@ struct Counter: View {
 struct BoardView: View {
     @ObservedObject var game: GameModel
     @AppStorage(TouchSettings.longPressKey) private var longPressDuration = TouchSettings.defaultLongPress
+    @AppStorage(CellSizeOption.key) private var cellSizeOption = CellSizeOption.fit
     private let spacing: CGFloat = 2
+    private let padding: CGFloat = 8
 
     var body: some View {
         GeometryReader { geo in
             let board = game.board
-            let size = cellSize(width: geo.size.width - 16, columns: board.columns)
-            let gridHeight = CGFloat(board.rows) * (size + spacing)
+            let size = cellSize(width: geo.size.width - padding * 2, columns: board.columns)
+            let gridWidth = CGFloat(board.columns) * (size + spacing) - spacing + padding * 2
+            let gridHeight = CGFloat(board.rows) * (size + spacing) - spacing + padding * 2
+            let scrollsH = gridWidth > geo.size.width + 0.5
+            let scrollsV = gridHeight > geo.size.height + 0.5
 
-            ScrollView(.vertical, showsIndicators: gridHeight > geo.size.height) {
+            ScrollView([.horizontal, .vertical], showsIndicators: true) {
                 VStack(spacing: spacing) {
                     ForEach(0..<board.rows, id: \.self) { r in
                         HStack(spacing: spacing) {
@@ -183,16 +132,17 @@ struct BoardView: View {
                         }
                     }
                 }
-                .padding(8)
-                .frame(maxWidth: .infinity)
+                .padding(padding)
+                .frame(minWidth: geo.size.width, minHeight: scrollsV ? nil : geo.size.height, alignment: .top)
             }
-            .scrollDisabled(gridHeight <= geo.size.height)
+            .scrollDisabled(!scrollsH && !scrollsV)
         }
     }
 
+    /// 標準は画面幅に合わせる(最大40pt)。「大」「特大」は最小サイズを保証し、はみ出す分はスクロール
     private func cellSize(width: CGFloat, columns: Int) -> CGFloat {
-        let fit = (width - spacing * CGFloat(columns - 1)) / CGFloat(columns)
-        return min(fit, 40)
+        let fit = min((width - spacing * CGFloat(columns - 1)) / CGFloat(columns), 40)
+        return max(fit, cellSizeOption.minimumSize)
     }
 }
 
