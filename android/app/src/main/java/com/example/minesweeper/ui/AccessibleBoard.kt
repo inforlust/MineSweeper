@@ -21,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -29,7 +32,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
@@ -72,11 +74,8 @@ fun AccessibleBoard(
     val horizontal = rememberScrollState()
     val colors = LocalGameColors.current
     val measurer = rememberTextMeasurer()
-    val numbers = remember(colors, measurer) {
-        (1..8).map { n ->
-            measurer.measure("$n", TextStyle(color = colors.numbers[n - 1], fontSize = 26.sp, fontWeight = FontWeight.Black))
-        }
-    }
+    val glowPx = with(LocalDensity.current) { 10.dp.toPx() }
+    val numbers = remember(colors, measurer) { measureNumbers(colors, 26.sp, measurer, glowPx) }
     val rowWidth = (CellSize + CellGap) * board.columns + 16.dp
     Box(modifier.horizontalScroll(horizontal)) {
         LazyColumn(Modifier.width(rowWidth).fillMaxHeight().padding(horizontal = 8.dp)) {
@@ -131,12 +130,23 @@ private fun AccessibleCell(
     ) {
         boardVersion
         val rect = Rect(0f, 0f, size.width, size.height)
-        val radius = CornerRadius(size.width * 0.18f)
-        val fill = when (board.state(index)) {
-            CellState.HIDDEN, CellState.FLAGGED -> colors.hiddenCell
-            CellState.REVEALED -> if (board.explodedIndex == index) colors.exploded else colors.revealedCell
+        val radius = CornerRadius(size.width * colors.cornerRatio)
+        val path = Path().apply { addCell(rect, radius) }
+        when (board.state(index)) {
+            CellState.HIDDEN, CellState.FLAGGED -> {
+                drawPath(path, colors.hiddenCell)
+                val w = size.width * 0.12f
+                drawHiddenEdges(
+                    colors, size.width, path,
+                    bevelPath(true, w, 0f, 0f, size.width, size.height),
+                    bevelPath(false, w, 0f, 0f, size.width, size.height),
+                )
+            }
+            CellState.REVEALED -> {
+                drawPath(path, if (board.explodedIndex == index) colors.exploded else colors.revealedCell)
+                drawPath(path, colors.revealedBorder, style = Stroke(width = 1.dp.toPx()))
+            }
         }
-        drawRoundRect(fill, cornerRadius = radius)
         drawCellSymbol(board, index, rect, colors, numbers, board.status == GameStatus.LOST)
     }
 }

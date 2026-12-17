@@ -13,8 +13,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            MinesweeperTheme {
-                GameScreen(viewModel<GameViewModel>())
+            val vm = viewModel<GameViewModel>()
+            MinesweeperTheme(vm.settings.theme) {
+                GameScreen(vm)
             }
         }
     }

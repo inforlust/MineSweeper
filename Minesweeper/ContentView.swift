@@ -3,12 +3,14 @@ import UIKit
 
 struct ContentView: View {
     @StateObject private var game = GameModel()
+    @AppStorage(AppTheme.key) private var theme = AppTheme.modern
     @State private var showSettings = false
     @State private var showCodeInput = false
     @State private var codeInput = ""
     @State private var codeError = false
 
     var body: some View {
+        let palette = theme.palette
         VStack(spacing: 12) {
             HStack {
                 // 5段階あるので、横に並べず一覧から選ぶ形にする
@@ -21,15 +23,17 @@ struct ContentView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(game.difficulty.label).font(.headline)
+                            .foregroundStyle(Color(palette.text))
                         Text(game.difficulty.detail)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color(palette.secondaryText))
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.caption)
+                            .foregroundStyle(Color(palette.accent))
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(.secondarySystemGroupedBackground)))
+                    .themedPanel(palette)
                 }
                 .accessibilityLabel("難易度: \(game.difficulty.label)")
 
@@ -41,6 +45,7 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: "number.square")
                         .font(.title3)
+                        .neonGlow(palette, color: palette.accent, radius: 4)
                 }
                 .accessibilityLabel("盤面コードを入力")
 
@@ -49,6 +54,7 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: "gearshape")
                         .font(.title3)
+                        .neonGlow(palette, color: palette.accent, radius: 4)
                 }
                 .accessibilityLabel("設定")
             }
@@ -59,19 +65,21 @@ struct ContentView: View {
                 Text("例のような形(S-1A2B-3C4D-5E6F-7081-5.12)か、16 桁までのシードを入力してください。")
             }
 
-            HeaderView(game: game)
+            HeaderView(game: game, palette: palette)
                 .padding(.horizontal)
 
             BoardView(game: game)
 
-            ControlsView(game: game)
+            ControlsView(game: game, palette: palette)
                 .padding(.horizontal)
         }
         .padding(.vertical)
-        .background(Color(.systemGroupedBackground))
+        .background(ThemedBackground(palette: palette))
+        .tint(Color(palette.accent))
+        .preferredColorScheme(palette.colorScheme)
         .overlay {
             if game.status == .won || game.status == .lost {
-                ResultBanner(game: game)
+                ResultBanner(game: game, palette: palette)
             }
         }
         .animation(.easeOut(duration: 0.25), value: game.status)
@@ -93,6 +101,8 @@ struct ContentView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .presentationDetents([.medium, .large])
+                .preferredColorScheme(palette.colorScheme)
+                .tint(Color(palette.accent))
         }
     }
 }
@@ -101,20 +111,22 @@ struct ContentView: View {
 
 struct HeaderView: View {
     @ObservedObject var game: GameModel
+    let palette: ThemePalette
 
     var body: some View {
         HStack {
-            Counter(systemImage: "flag.fill", value: game.board.remainingMines, tint: .red)
+            Counter(systemImage: "flag.fill", value: game.board.remainingMines, palette: palette)
             Spacer()
             Button(action: game.newGame) {
                 Text(face)
                     .font(.system(size: 34))
                     .frame(width: 56, height: 56)
-                    .background(Circle().fill(Color(.secondarySystemGroupedBackground)))
+                    .themedPanel(palette, circle: true)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("新しいゲーム")
             Spacer()
-            Counter(systemImage: "timer", value: game.elapsed, tint: .blue)
+            Counter(systemImage: "timer", value: game.elapsed, palette: palette)
         }
     }
 
@@ -127,21 +139,25 @@ struct HeaderView: View {
     }
 }
 
+/// 電光表示風のカウンター(モダンは緑に光り、レトロは琥珀色)
 struct Counter: View {
     let systemImage: String
     let value: Int
-    let tint: Color
+    let palette: ThemePalette
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: systemImage).foregroundStyle(tint)
+            Image(systemName: systemImage)
+                .foregroundStyle(Color(palette.counterText))
             Text(String(format: "%03d", max(min(value, 99_999), -999)))
                 .font(.system(.title2, design: .monospaced).weight(.bold))
+                .foregroundStyle(Color(palette.counterText))
                 .contentTransition(.numericText())
         }
+        .shadow(color: Color(palette.counterText).opacity(palette.glow ? 0.9 : 0.5), radius: palette.glow ? 6 : 2)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(.secondarySystemGroupedBackground)))
+        .themedPanel(palette, fill: palette.counterBackground, sunken: true)
     }
 }
 
@@ -151,18 +167,17 @@ struct Counter: View {
 
 struct ControlsView: View {
     @ObservedObject var game: GameModel
+    let palette: ThemePalette
 
     var body: some View {
         VStack(spacing: 8) {
-            Picker("操作", selection: $game.flagMode) {
-                Text("👆 開く").tag(false)
-                Text("🚩 旗を立てる").tag(true)
-            }
-            .pickerStyle(.segmented)
+            ThemedSegments(palette: palette,
+                           options: [(false, "👆 開く"), (true, "🚩 旗を立てる")],
+                           selection: $game.flagMode)
 
             Text(game.flagMode ? "タップで旗 / 長押しで開く" : "タップで開く / 長押しで旗")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(palette.secondaryText))
         }
     }
 }
@@ -171,32 +186,35 @@ struct ControlsView: View {
 
 struct ResultBanner: View {
     @ObservedObject var game: GameModel
+    let palette: ThemePalette
     @State private var copied = false
 
     var body: some View {
         VStack(spacing: 10) {
             Text(game.status == .won ? "クリア!" : "ゲームオーバー")
                 .font(.title.bold())
+                .foregroundStyle(Color(game.status == .won ? palette.accent : palette.exploded))
+                .neonGlow(palette, color: game.status == .won ? palette.accent : palette.exploded, radius: 8)
             if game.status == .won {
                 Text("タイム: \(game.elapsed) 秒")
                 if game.isNewRecord {
-                    Text("🏆 ベスト記録更新!").foregroundStyle(.orange).bold()
+                    Text("🏆 ベスト記録更新!").foregroundStyle(Color(palette.flag)).bold()
                 }
             }
             if let best = game.bestTime(for: game.difficulty) {
                 Text("\(game.difficulty.label)のベスト: \(best) 秒")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(palette.secondaryText))
             }
             if game.isReplay {
                 Text("盤面コードから再現したため、ベスト記録には数えません")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(palette.secondaryText))
             }
             if let code = game.boardCode {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("盤面コード").font(.caption2).foregroundStyle(.secondary)
+                        Text("盤面コード").font(.caption2).foregroundStyle(Color(palette.secondaryText))
                         Text(code).font(.caption.monospaced()).textSelection(.enabled)
                     }
                     Button {
@@ -208,13 +226,21 @@ struct ResultBanner: View {
                     .accessibilityLabel(copied ? "コピーしました" : "盤面コードをコピー")
                 }
             }
-            Button("もう一度", action: game.newGame)
-                .buttonStyle(.borderedProminent)
-                .padding(.top, 4)
+            Button(action: game.newGame) {
+                Text("もう一度")
+                    .font(.headline)
+                    .foregroundStyle(Color(palette.onAccent))
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .themedPanel(palette, fill: palette.accent, cornerRadius: 12)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
         }
+        .foregroundStyle(Color(palette.text))
         .padding(24)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-        .shadow(radius: 10)
+        .themedPanel(palette, cornerRadius: 20)
+        .shadow(color: .black.opacity(0.35), radius: 12)
         .transition(.scale.combined(with: .opacity))
     }
 }

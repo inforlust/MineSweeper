@@ -1,6 +1,12 @@
 package com.example.minesweeper.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -8,92 +14,269 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.minesweeper.AppTheme
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 
-/** iPhone 版と同じ見た目になるよう、iOS の標準色に合わせた色 */
+// 見た目のテーマ(iPhone 版 Theme.swift と同じ色)
+// - モダン:暗い緑の地に六角形の模様、ネオンのように光る緑の線
+// - レトロ:昔のパソコン風。浮き上がった灰色のマスと、琥珀色の電光表示(このアプリ独自のデザイン)
+
 @Immutable
 data class GameColors(
     val background: Color,
+    /** 背景の六角形の模様の線(null なら模様なし) */
+    val pattern: Color?,
+    /** 背景の中央をほんのり明るくする色(null ならなし) */
+    val glowCenter: Color?,
     val surface: Color,
+    val panelBorder: Color,
+    /** 立体の縁(null なら立体にしない) */
+    val bevelLight: Color?,
+    val bevelDark: Color?,
+    val text: Color,
+    val secondaryText: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val counterText: Color,
+    val counterBackground: Color,
+    /** ネオンの光(マスの縁・数字・カウンター) */
+    val glow: Boolean,
     val hiddenCell: Color,
+    val hiddenBorder: Color,
     val revealedCell: Color,
+    val revealedBorder: Color,
     val exploded: Color,
     val flag: Color,
     val mine: Color,
-    val counterFlag: Color,
-    val counterTimer: Color,
-    val secondaryText: Color,
-    /** 切り替えボタン(セグメント)の土台と、選ばれている側の色。iOS の見た目に合わせる */
-    val segmentTrack: Color,
-    val segmentSelected: Color,
+    val mineOnExploded: Color,
+    val wrongFlag: Color,
     /** 数字 1〜8 の色 */
     val numbers: List<Color>,
+    val segmentTrack: Color,
+    val segmentSelected: Color,
+    /** マスの角の丸み(マスの大きさに対する割合) */
+    val cornerRatio: Float,
+    /** 盤面の数字を等幅の字体にする */
+    val monospacedNumbers: Boolean,
+    val dark: Boolean,
+) {
+    val isBeveled: Boolean get() = bevelLight != null && bevelDark != null
+}
+
+val ModernColors = GameColors(
+    background = Color(0xFF030D08),
+    pattern = Color(0xFF0F3D24),
+    glowCenter = Color(0xFF0B3A22),
+    surface = Color(0xFF071A10),
+    panelBorder = Color(0xFF2BFF88),
+    bevelLight = null,
+    bevelDark = null,
+    text = Color(0xFFDFFFEA),
+    secondaryText = Color(0xFF7DB898),
+    accent = Color(0xFF39FF88),
+    onAccent = Color(0xFF02140A),
+    counterText = Color(0xFF4DFF9A),
+    counterBackground = Color(0xFF010804),
+    glow = true,
+    hiddenCell = Color(0xFF0C2E1C),
+    hiddenBorder = Color(0xFF2BFF88),
+    revealedCell = Color(0xFF04120A),
+    revealedBorder = Color(0xFF12452A),
+    exploded = Color(0xFFFF2E55),
+    flag = Color(0xFFFFE14D),
+    mine = Color(0xFFB8FFD0),
+    mineOnExploded = Color.White,
+    wrongFlag = Color.White,
+    numbers = listOf(0xFF4DF3FF, 0xFF5CFF6E, 0xFFFF4D6D, 0xFFC77DFF, 0xFFFFB347, 0xFF2EF2C2, 0xFFFF6EC7, 0xFFD7E3DA).map { Color(it) },
+    segmentTrack = Color(0xFF071A10),
+    segmentSelected = Color(0xFF145C36),
+    cornerRatio = 0.18f,
+    monospacedNumbers = false,
+    dark = true,
 )
 
-private val LightGameColors = GameColors(
-    background = Color(0xFFF2F2F7),
-    surface = Color(0xFFFFFFFF),
-    hiddenCell = Color(0xFF5C8CDB),
-    revealedCell = Color(0xFFFFFFFF),
-    exploded = Color(0xFFFF3B30),
-    flag = Color(0xFFFF9500),
-    mine = Color(0xFF000000),
-    counterFlag = Color(0xFFFF3B30),
-    counterTimer = Color(0xFF007AFF),
-    secondaryText = Color(0x993C3C43),
-    segmentTrack = Color(0xFFE3E3E8),
-    segmentSelected = Color(0xFFFFFFFF),
-    numbers = listOf(
-        Color(0xFF007AFF), Color(0xFF34C759), Color(0xFFFF3B30), Color(0xFFAF52DE),
-        Color(0xFFA2845E), Color(0xFF30B0C7), Color(0xFFFF2D55), Color(0xFF8E8E93),
-    ),
+val RetroColors = GameColors(
+    background = Color(0xFFC4C0B6),
+    pattern = null,
+    glowCenter = null,
+    surface = Color(0xFFD6D2C8),
+    panelBorder = Color(0xFF8A857A),
+    bevelLight = Color(0xFFF7F5EF),
+    bevelDark = Color(0xFF77726A),
+    text = Color(0xFF1E1C18),
+    secondaryText = Color(0xFF4F4B44),
+    accent = Color(0xFF1D4E9E),
+    onAccent = Color.White,
+    counterText = Color(0xFFFFB000),
+    counterBackground = Color(0xFF1A1406),
+    glow = false,
+    hiddenCell = Color(0xFFD6D2C8),
+    hiddenBorder = Color(0xFF8A857A),
+    revealedCell = Color(0xFFB8B4AA),
+    revealedBorder = Color(0xFF8E8A80),
+    exploded = Color(0xFFE0442E),
+    flag = Color(0xFFC8321E),
+    mine = Color(0xFF1E1C18),
+    mineOnExploded = Color(0xFF1E1C18),
+    wrongFlag = Color(0xFFC8321E),
+    numbers = listOf(0xFF1F4FBF, 0xFF2E7D32, 0xFFC62828, 0xFF3F2A9E, 0xFF8D3B1F, 0xFF00838F, 0xFF6A1B9A, 0xFF424242).map { Color(it) },
+    segmentTrack = Color(0xFFB8B4AA),
+    segmentSelected = Color(0xFFE8E5DD),
+    cornerRatio = 0f,
+    monospacedNumbers = true,
+    dark = false,
 )
 
-private val DarkGameColors = GameColors(
-    background = Color(0xFF000000),
-    surface = Color(0xFF1C1C1E),
-    hiddenCell = Color(0xFF5C8CDB),
-    revealedCell = Color(0xFF1C1C1E),
-    exploded = Color(0xFFFF453A),
-    flag = Color(0xFFFF9F0A),
-    mine = Color(0xFFFFFFFF),
-    counterFlag = Color(0xFFFF453A),
-    counterTimer = Color(0xFF0A84FF),
-    secondaryText = Color(0x99EBEBF5),
-    segmentTrack = Color(0xFF1C1C1E),
-    segmentSelected = Color(0xFF636366),
-    numbers = listOf(
-        Color(0xFF0A84FF), Color(0xFF30D158), Color(0xFFFF453A), Color(0xFFBF5AF2),
-        Color(0xFFAC8E68), Color(0xFF40C8E0), Color(0xFFFF375F), Color(0xFF98989D),
-    ),
-)
+val LocalGameColors = staticCompositionLocalOf { ModernColors }
 
-val LocalGameColors = staticCompositionLocalOf { LightGameColors }
+fun AppTheme.colors(): GameColors = when (this) {
+    AppTheme.MODERN -> ModernColors
+    AppTheme.RETRO -> RetroColors
+}
 
 @Composable
-fun MinesweeperTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    // Material の薄紫の色味を使わず、iOS と同じ白・灰色・青にそろえる
-    val scheme = if (dark) {
+fun MinesweeperTheme(theme: AppTheme, content: @Composable () -> Unit) {
+    val c = theme.colors()
+    val scheme = if (c.dark) {
         darkColorScheme(
-            primary = Color(0xFF0A84FF), onPrimary = Color.White,
-            background = Color.Black, surface = Color(0xFF1C1C1E), onSurface = Color.White,
-            surfaceContainerLowest = Color(0xFF1C1C1E), surfaceContainerLow = Color(0xFF1C1C1E),
-            surfaceContainer = Color(0xFF2C2C2E), surfaceContainerHigh = Color(0xFF2C2C2E),
-            surfaceContainerHighest = Color(0xFF3A3A3C),
-            secondaryContainer = Color(0xFF3A3A3C), onSecondaryContainer = Color.White,
+            primary = c.accent, onPrimary = c.onAccent,
+            background = c.background, surface = c.surface, onSurface = c.text, onSurfaceVariant = c.secondaryText,
+            surfaceContainerLowest = c.surface, surfaceContainerLow = c.surface, surfaceContainer = c.surface,
+            surfaceContainerHigh = c.surface, surfaceContainerHighest = c.segmentSelected,
+            secondaryContainer = c.segmentSelected, onSecondaryContainer = c.text, outline = c.panelBorder,
         )
     } else {
         lightColorScheme(
-            primary = Color(0xFF007AFF), onPrimary = Color.White,
-            background = Color(0xFFF2F2F7), surface = Color.White, onSurface = Color.Black,
-            surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
-            surfaceContainer = Color.White, surfaceContainerHigh = Color.White,
-            surfaceContainerHighest = Color(0xFFE5E5EA),
-            secondaryContainer = Color(0xFFE5E5EA), onSecondaryContainer = Color.Black,
+            primary = c.accent, onPrimary = c.onAccent,
+            background = c.background, surface = c.surface, onSurface = c.text, onSurfaceVariant = c.secondaryText,
+            surfaceContainerLowest = c.surface, surfaceContainerLow = c.surface, surfaceContainer = c.surface,
+            surfaceContainerHigh = c.surface, surfaceContainerHighest = c.segmentSelected,
+            secondaryContainer = c.segmentSelected, onSecondaryContainer = c.text, outline = c.panelBorder,
         )
     }
-    CompositionLocalProvider(LocalGameColors provides if (dark) DarkGameColors else LightGameColors) {
+    CompositionLocalProvider(LocalGameColors provides c) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
+}
+
+// MARK: 背景
+
+@Composable
+fun ThemedBackground(modifier: Modifier = Modifier) {
+    val c = LocalGameColors.current
+    Box(modifier.fillMaxSize().background(c.background)) {
+        Canvas(Modifier.fillMaxSize()) {
+            c.glowCenter?.let {
+                drawRect(Brush.radialGradient(listOf(it, Color.Transparent), center = center, radius = 520.dp.toPx()))
+            }
+            c.pattern?.let { drawHexPattern(it, 22.dp.toPx()) }
+        }
+    }
+}
+
+/** 六角形を敷き詰めた模様(頂点が上の六角形) */
+private fun DrawScope.drawHexPattern(color: Color, radius: Float) {
+    val width = sqrt(3f) * radius
+    val rowStep = radius * 1.5f
+    val rows = (size.height / rowStep).toInt() + 2
+    val columns = (size.width / width).toInt() + 2
+    val path = Path()
+    for (row in 0 until rows) {
+        val y = row * rowStep
+        val shift = if (row % 2 == 0) 0f else width / 2
+        for (column in 0 until columns) {
+            val cx = column * width + shift
+            for (k in 0 until 6) {
+                val angle = Math.PI / 3 * k - Math.PI / 2
+                val x = cx + radius * cos(angle).toFloat()
+                val py = y + radius * sin(angle).toFloat()
+                if (k == 0) path.moveTo(x, py) else path.lineTo(x, py)
+            }
+            path.close()
+        }
+    }
+    drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
+}
+
+// MARK: パネル(カウンター・ボタン・結果表示の下地)
+
+/**
+ * モダン:角丸の下地に、光る細い縁取り。
+ * レトロ:四角い下地に立体の縁(sunken でへこみ)
+ */
+fun Modifier.themedPanel(
+    c: GameColors,
+    fill: Color = c.surface,
+    cornerRadius: Dp = 10.dp,
+    circle: Boolean = false,
+    sunken: Boolean = false,
+): Modifier {
+    val shape: Shape = when {
+        c.isBeveled -> RectangleShape
+        circle -> CircleShape
+        else -> RoundedCornerShape(cornerRadius)
+    }
+    val light = c.bevelLight
+    val dark = c.bevelDark
+    return if (light != null && dark != null) {
+        this
+            .background(fill, shape)
+            .drawWithContent {
+                drawContent()
+                drawBevel(if (sunken) dark else light, if (sunken) light else dark, 3.dp.toPx())
+            }
+    } else {
+        this
+            .then(if (c.glow) Modifier.shadow(8.dp, shape, ambientColor = c.panelBorder, spotColor = c.panelBorder) else Modifier)
+            .background(fill, shape)
+            .border(1.dp, c.panelBorder.copy(alpha = 0.75f), shape)
+    }
+}
+
+/** 立体の縁:左上と右下を別の色の台形で塗る */
+internal fun DrawScope.drawBevel(
+    topLeft: Color,
+    bottomRight: Color,
+    width: Float,
+    left: Float = 0f,
+    top: Float = 0f,
+    right: Float = size.width,
+    bottom: Float = size.height,
+) {
+    drawPath(bevelPath(true, width, left, top, right, bottom), topLeft)
+    drawPath(bevelPath(false, width, left, top, right, bottom), bottomRight)
+}
+
+/** 立体の縁の片側(左上または右下)の形。盤面ではまとめて 1 本の Path に足して塗る */
+internal fun bevelPath(
+    topLeft: Boolean,
+    w: Float,
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    into: Path = Path(),
+): Path = into.apply {
+    if (topLeft) {
+        moveTo(left, bottom); lineTo(left, top); lineTo(right, top)
+        lineTo(right - w, top + w); lineTo(left + w, top + w); lineTo(left + w, bottom - w)
+    } else {
+        moveTo(right, top); lineTo(right, bottom); lineTo(left, bottom)
+        lineTo(left + w, bottom - w); lineTo(right - w, bottom - w); lineTo(right - w, top + w)
+    }
+    close()
 }

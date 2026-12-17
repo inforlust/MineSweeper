@@ -102,11 +102,23 @@ struct SettingsView: View {
     @AppStorage(TouchSettings.longPressKey) private var longPressDuration = TouchSettings.defaultLongPress
     @AppStorage(CellSizeOption.key) private var cellSize = CellSizeOption.fit
     @AppStorage(HapticLevel.key) private var hapticLevel = HapticLevel.normal
+    @AppStorage(AppTheme.key) private var theme = AppTheme.modern
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("テーマ", selection: $theme) {
+                        ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("テーマ")
+                } footer: {
+                    Text("モダンは緑のネオン、レトロは昔のパソコン風の見た目です。")
+                }
+
                 Section {
                     Picker("マスの大きさ", selection: $cellSize) {
                         ForEach(CellSizeOption.allCases) { Text($0.label).tag($0) }
@@ -158,6 +170,7 @@ struct SettingsView: View {
                         longPressDuration = TouchSettings.defaultLongPress
                         cellSize = .fit
                         hapticLevel = .normal
+                        theme = .modern
                     }
                 }
             }

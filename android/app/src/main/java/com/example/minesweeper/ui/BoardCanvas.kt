@@ -26,7 +26,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -41,9 +43,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Velocity
 import com.example.minesweeper.game.Board
 import com.example.minesweeper.game.CellState
@@ -360,14 +364,41 @@ private class SymbolCache {
         if (cell == cellPx && colors == colorsKey) return
         cellPx = cell
         colorsKey = colors
-        val fontSize = with(density) { (cell * 0.6f).toSp() }
-        numbers = (1..8).map { n ->
-            measurer.measure(
-                "$n",
-                TextStyle(color = colors.numbers[n - 1], fontSize = fontSize, fontWeight = FontWeight.Black),
-            )
-        }
+        numbers = measureNumbers(colors, with(density) { (cell * 0.6f).toSp() }, measurer, cell * 0.25f)
     }
+}
+
+/** 1〜8 の数字の文字。モダンは丸みのある太字を光らせ、レトロは等幅の太字 */
+internal fun measureNumbers(colors: GameColors, fontSize: TextUnit, measurer: TextMeasurer, glowRadius: Float): List<TextLayoutResult> =
+    (1..8).map { n ->
+        val color = colors.numbers[n - 1]
+        measurer.measure(
+            "$n",
+            TextStyle(
+                color = color,
+                fontSize = fontSize,
+                fontWeight = FontWeight.Black,
+                fontFamily = if (colors.monospacedNumbers) FontFamily.Monospace else FontFamily.SansSerif,
+                shadow = if (colors.glow) Shadow(color.copy(alpha = 0.85f), blurRadius = glowRadius) else null,
+            ),
+        )
+    }
+
+/** 隠れたマスの縁取り:レトロは立体の縁、モダンはネオンの光る線 */
+internal fun DrawScope.drawHiddenEdges(colors: GameColors, cell: Float, hiddenOutline: Path, lightPath: Path, darkPath: Path) {
+    val light = colors.bevelLight
+    val dark = colors.bevelDark
+    if (light != null && dark != null) {
+        drawPath(lightPath, light)
+        drawPath(darkPath, dark)
+    } else if (colors.glow) {
+        drawPath(hiddenOutline, colors.hiddenBorder.copy(alpha = 0.22f), style = Stroke(width = cell * 0.14f))
+        drawPath(hiddenOutline, colors.hiddenBorder.copy(alpha = 0.9f), style = Stroke(width = max(cell * 0.045f, 1f)))
+    }
+}
+
+internal fun Path.addCell(rect: Rect, radius: CornerRadius) {
+    if (radius.x <= 0f) addRect(rect) else addRoundRect(RoundRect(rect, radius))
 }
 
 private fun DrawScope.drawBoard(
@@ -394,9 +425,13 @@ private fun DrawScope.drawBoard(
     val showSymbols = cell >= 9f * density.density
     if (showSymbols) symbols.prepare(cell, colors, measurer, density)
 
-    val radius = CornerRadius(cell * 0.18f)
+    val radius = CornerRadius(cell * colors.cornerRatio)
     val hiddenPath = Path()
     val revealedPath = Path()
+    val lightPath = Path()
+    val darkPath = Path()
+    val bevelWidth = max(1.5f * density.density, cell * 0.12f)
+    val beveled = colors.isBeveled
     var explodedRect: Rect? = null
     val gameOver = board.status == GameStatus.LOST
 
@@ -407,16 +442,28 @@ private fun DrawScope.drawBoard(
                 val index = row * board.columns + column
                 val rect = Rect(padding + column * pitch, padding + row * pitch, padding + column * pitch + cell, padding + row * pitch + cell)
                 when (board.state(index)) {
-                    CellState.HIDDEN, CellState.FLAGGED -> hiddenPath.addRoundRect(RoundRect(rect, radius))
+                    CellState.HIDDEN, CellState.FLAGGED -> {
+                        hiddenPath.addCell(rect, radius)
+                        if (beveled) {
+                            bevelPath(true, bevelWidth, rect.left, rect.top, rect.right, rect.bottom, lightPath)
+                            bevelPath(false, bevelWidth, rect.left, rect.top, rect.right, rect.bottom, darkPath)
+                        }
+                    }
                     CellState.REVEALED ->
                         if (board.explodedIndex == index) explodedRect = rect
-                        else revealedPath.addRoundRect(RoundRect(rect, radius))
+                        else revealedPath.addCell(rect, radius)
                 }
             }
         }
-        drawPath(hiddenPath, colors.hiddenCell)
         drawPath(revealedPath, colors.revealedCell)
-        explodedRect?.let { drawRoundRect(colors.exploded, it.topLeft, it.size, radius) }
+        drawPath(revealedPath, colors.revealedBorder, style = Stroke(width = max(1f, cell * 0.03f)))
+        drawPath(hiddenPath, colors.hiddenCell)
+        drawHiddenEdges(colors, cell, hiddenPath, lightPath, darkPath)
+        explodedRect?.let {
+            val p = Path().apply { addCell(it, radius) }
+            drawPath(p, colors.exploded)
+            if (colors.glow) drawPath(p, colors.exploded.copy(alpha = 0.5f), style = Stroke(width = cell * 0.12f))
+        }
         if (!showSymbols) return@translate
 
         // 2 回目:数字と記号
@@ -442,11 +489,11 @@ internal fun DrawScope.drawCellSymbol(
     when (board.state(index)) {
         CellState.HIDDEN -> Unit
         CellState.FLAGGED ->
-            if (gameOver && !board.isMine(index)) drawCross(rect, Color.White)
+            if (gameOver && !board.isMine(index)) drawCross(rect, colors.wrongFlag)
             else drawFlag(rect, colors.flag)
         CellState.REVEALED ->
             if (board.isMine(index)) {
-                drawMine(rect, if (board.explodedIndex == index) Color.White else colors.mine)
+                drawMine(rect, if (board.explodedIndex == index) colors.mineOnExploded else colors.mine)
             } else {
                 val n = board.adjacentMines(index)
                 if (n > 0 && numbers.size >= n) {

@@ -1,6 +1,7 @@
 package com.example.minesweeper.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,15 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -28,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.minesweeper.AppSettings
+import com.example.minesweeper.AppTheme
 import com.example.minesweeper.CellSizeOption
 import com.example.minesweeper.HapticLevel
 import com.example.minesweeper.TouchSettings
@@ -58,18 +55,20 @@ fun SettingsSheet(settings: AppSettings, onHapticChanged: () -> Unit, onDismiss:
                 }
             }
 
+            Section(title = "テーマ", footer = "モダンは緑のネオン、レトロは昔のパソコン風の見た目です。") {
+                ThemedSegments(
+                    options = AppTheme.entries.map { it to it.label },
+                    selected = settings.theme,
+                    onSelect = { settings.theme = it },
+                )
+            }
+
             Section(title = "マスの大きさ", footer = "「大」「特大」では、画面に収まらない盤面を上下左右にスクロールして遊びます。") {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    CellSizeOption.entries.forEachIndexed { i, option ->
-                        SegmentedButton(
-                            selected = settings.cellSize == option,
-                            onClick = { settings.cellSize = option },
-                            shape = SegmentedButtonDefaults.itemShape(i, CellSizeOption.entries.size),
-                            colors = segmentColors(),
-                            icon = {},
-                        ) { Text(option.label) }
-                    }
-                }
+                ThemedSegments(
+                    options = CellSizeOption.entries.map { it to it.label },
+                    selected = settings.cellSize,
+                    onSelect = { settings.cellSize = it },
+                )
             }
 
             Section(
@@ -95,25 +94,19 @@ fun SettingsSheet(settings: AppSettings, onHapticChanged: () -> Unit, onDismiss:
             }
 
             Section(title = "振動") {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    HapticLevel.entries.forEachIndexed { i, level ->
-                        SegmentedButton(
-                            selected = settings.hapticLevel == level,
-                            onClick = {
-                                settings.hapticLevel = level
-                                onHapticChanged() // 選んだ強さを試しに鳴らす
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(i, HapticLevel.entries.size),
-                            colors = segmentColors(),
-                            icon = {},
-                        ) { Text(level.label) }
-                    }
-                }
+                ThemedSegments(
+                    options = HapticLevel.entries.map { it to it.label },
+                    selected = settings.hapticLevel,
+                    onSelect = {
+                        settings.hapticLevel = it
+                        onHapticChanged() // 選んだ強さを試しに鳴らす
+                    },
+                )
             }
 
-            Surface(shape = RoundedCornerShape(10.dp), color = colors.surface, modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().themedPanel(colors)) {
                 TextButton(onClick = settings::resetAll, modifier = Modifier.padding(4.dp)) {
-                    Text("すべて初期値に戻す")
+                    Text("すべて初期値に戻す", color = colors.accent)
                 }
             }
             Spacer(Modifier.padding(8.dp))
@@ -126,9 +119,10 @@ private fun Section(title: String, footer: String? = null, content: @Composable 
     val colors = LocalGameColors.current
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, fontSize = 13.sp, color = colors.secondaryText, modifier = Modifier.padding(horizontal = 4.dp))
-        Surface(shape = RoundedCornerShape(10.dp), color = colors.surface, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-        }
+        Column(
+            Modifier.fillMaxWidth().themedPanel(colors).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { content() }
         if (footer != null) {
             Text(footer, fontSize = 12.sp, color = colors.secondaryText, modifier = Modifier.padding(horizontal = 4.dp))
         }

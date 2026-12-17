@@ -32,6 +32,12 @@ enum class HapticLevel(val label: String) {
     STRONG("強"),
 }
 
+/** 見た目のテーマ */
+enum class AppTheme(val label: String) {
+    MODERN("モダン"),
+    RETRO("レトロ"),
+}
+
 /** 設定。画面が変化を追えるように Compose の状態として持ち、変わったら端末に保存する */
 class AppSettings(private val prefs: SharedPreferences) {
     private var longPressState by mutableFloatStateOf(prefs.getFloat(KEY_LONG_PRESS, TouchSettings.DEFAULT_LONG_PRESS))
@@ -41,6 +47,17 @@ class AppSettings(private val prefs: SharedPreferences) {
     private var hapticState by mutableStateOf(
         HapticLevel.entries.getOrElse(prefs.getInt(KEY_HAPTIC, HapticLevel.NORMAL.ordinal)) { HapticLevel.NORMAL },
     )
+
+    private var themeState by mutableStateOf(
+        AppTheme.entries.getOrElse(prefs.getInt(KEY_THEME, 0)) { AppTheme.MODERN },
+    )
+
+    var theme: AppTheme
+        get() = themeState
+        set(value) {
+            themeState = value
+            prefs.edit().putInt(KEY_THEME, value.ordinal).apply()
+        }
 
     /** 長押しと判定されるまでの秒数 */
     var longPressSeconds: Float
@@ -68,12 +85,14 @@ class AppSettings(private val prefs: SharedPreferences) {
         longPressSeconds = TouchSettings.DEFAULT_LONG_PRESS
         cellSize = CellSizeOption.FIT
         hapticLevel = HapticLevel.NORMAL
+        theme = AppTheme.MODERN
     }
 
     private companion object {
         const val KEY_LONG_PRESS = "longPressDuration"
         const val KEY_CELL_SIZE = "cellSize"
         const val KEY_HAPTIC = "hapticLevel"
+        const val KEY_THEME = "appTheme"
     }
 }
 
