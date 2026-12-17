@@ -75,8 +75,9 @@ class BoardViewport(
     private val columns: Int,
     density: Density,
     minimumCellDp: Float,
+    spacingDp: Float = SPACING_DP,
 ) {
-    private val spacing = with(density) { SPACING_DP * this.density }
+    private val spacing = with(density) { spacingDp * this.density }
     val padding = with(density) { PADDING_DP * this.density }
     private val minCellPx = minimumCellDp * density.density
     private val maxFitPx = 40f * density.density
@@ -260,17 +261,20 @@ fun BoardCanvas(
 ) {
     val density = LocalDensity.current
     // 難易度やマスの大きさの設定が変わったら、表示位置と拡大率は最初(100%)に戻す
-    val viewport = remember(board.rows, board.columns, minimumCellDp, density) {
-        BoardViewport(board.rows, board.columns, density, minimumCellDp)
+    val colors = LocalGameColors.current
+    // レトロはマスどうしをすき間なく並べる(区切りは開いたマスの線と立体の縁で見せる)
+    val spacingDp = if (colors.isBeveled) 0f else BoardViewport.SPACING_DP
+    val viewport = remember(board.rows, board.columns, minimumCellDp, density, spacingDp) {
+        BoardViewport(board.rows, board.columns, density, minimumCellDp, spacingDp)
     }
     val scope = rememberCoroutineScope()
     val decay = rememberSplineBasedDecay<Float>()
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentOnSnap by rememberUpdatedState(onZoomSnap)
-    val colors = LocalGameColors.current
     val textMeasurer = rememberTextMeasurer()
     val symbols = remember { SymbolCache() }
+    val sprites = remember { PixelSprites() }
 
     // 長押しと判定されるまでの時間を、設定の値にする
     val baseConfiguration = LocalViewConfiguration.current
@@ -297,7 +301,8 @@ fun BoardCanvas(
                 },
         ) {
             boardVersion // 盤面が変わったら描き直す
-            drawBoard(board, viewport, colors, symbols, textMeasurer, density)
+            if (colors.isBeveled) drawPixelBoard(board, viewport, colors, sprites, density)
+            else drawBoard(board, viewport, colors, symbols, textMeasurer, density)
         }
     }
 }

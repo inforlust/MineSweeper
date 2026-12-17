@@ -12,12 +12,16 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.minesweeper.game.Board
 import com.example.minesweeper.game.CellState
+import com.example.minesweeper.game.GameStatus
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -135,14 +139,112 @@ internal class PixelSprites {
         val light = colors.bevelLight ?: Color.White
         numbers = PixelGlyphs.digits.mapIndexed { i, art -> pixelSprite(art, dot) { colors.numbers[i] } }
         flag = pixelSprite(PixelGlyphs.flag, dot) { if (it == 'F') colors.flag else colors.mine }
-        cross = pixelSprite(PixelGlyphs.cross, dot) { colors.wrongFlag }
+        // 間違った旗:地雷の上に × を重ねる
+        cross = pixelSprite(PixelGlyphs.mine, dot) { if (it == 'W') light else colors.mine }.also { image ->
+            val over = pixelSprite(PixelGlyphs.cross, dot) { colors.wrongFlag }
+            androidx.compose.ui.graphics.Canvas(image).drawImage(over, Offset.Zero, Paint())
+        }
         mine = pixelSprite(PixelGlyphs.mine, dot) { if (it == 'W') light else colors.mine }
         explodedMine = pixelSprite(PixelGlyphs.mine, dot) { if (it == 'W') light else colors.mineOnExploded }
     }
 }
 
-/** マスの大きさから、ドット絵の 1 ドットの大きさ(画面の画素の整数倍)を決める */
-internal fun pixelDot(cell: Float): Float = max(1f, floor(cell / 16f))
+/** マスの大きさから、ドット絵の 1 ドットの大きさ(画面の画素の整数倍)を決める。1 マス = 14 ドット */
+internal fun pixelDot(cell: Float): Float = max(1f, floor(cell / 14f))
+
+/** 立体の縁の太さ(ドット数) */
+internal const val BEVEL_DOTS = 2
+
+/**
+ * レトロの盤面。見えている範囲だけを、同じ色ごとにまとめて塗る。
+ * 開いていないマス:明るい面 + 2 ドットの階段の縁。開いたマス:平らな面 + 上と左の 1 ドットの線
+ */
+internal fun DrawScope.drawPixelBoard(board: Board, viewport: BoardViewport, colors: GameColors, sprites: PixelSprites, density: Density) {
+    val cell = viewport.cell
+    val pitch = viewport.pitch
+    val padding = viewport.padding
+    val ox = viewport.offsetX
+    val oy = viewport.offsetY
+    val firstColumn = max(floor((ox - padding) / pitch).toInt(), 0)
+    val lastColumn = min(floor((ox + size.width - padding) / pitch).toInt(), board.columns - 1)
+    val firstRow = max(floor((oy - padding) / pitch).toInt(), 0)
+    val lastRow = min(floor((oy + size.height - padding) / pitch).toInt(), board.rows - 1)
+    if (firstColumn > lastColumn || firstRow > lastRow) return
+
+    val dot = pixelDot(cell)
+    val showSymbols = cell >= 9f * density.density
+    if (showSymbols) sprites.prepare(dot, colors)
+    val light = colors.bevelLight ?: Color.White
+    val dark = colors.bevelDark ?: Color.Gray
+
+    val hidden = Path()
+    val revealed = Path()
+    val exploded = Path()
+    val grid = Path()
+    val lightPath = Path()
+    val darkPath = Path()
+    val gameOver = board.status == GameStatus.LOST
+
+    translate(-ox, -oy) {
+        for (row in firstRow..lastRow) {
+            for (column in firstColumn..lastColumn) {
+                val index = row * board.columns + column
+                val l = padding + column * pitch
+                val t = padding + row * pitch
+                val rect = Rect(l, t, l + cell, t + cell)
+                when (board.state(index)) {
+                    CellState.HIDDEN, CellState.FLAGGED -> {
+                        hidden.addRect(rect)
+                        pixelBevel(lightPath, darkPath, rect.left, rect.top, rect.right, rect.bottom, dot, BEVEL_DOTS)
+                    }
+                    CellState.REVEALED -> {
+                        (if (board.explodedIndex == index) exploded else revealed).addRect(rect)
+                        grid.addRect(Rect(l, t, l + cell, t + dot))
+                        grid.addRect(Rect(l, t, l + dot, t + cell))
+                    }
+                }
+            }
+        }
+        drawPath(revealed, colors.revealedCell)
+        drawPath(exploded, colors.exploded)
+        drawPath(grid, colors.revealedBorder)
+        drawPath(hidden, colors.hiddenCell)
+        drawPath(lightPath, light)
+        drawPath(darkPath, dark)
+        if (!showSymbols) return@translate
+        for (row in firstRow..lastRow) {
+            for (column in firstColumn..lastColumn) {
+                val index = row * board.columns + column
+                val l = padding + column * pitch
+                val t = padding + row * pitch
+                drawPixelCellSymbol(board, index, Rect(l, t, l + cell, t + cell), sprites, gameOver)
+            }
+        }
+    }
+}
+
+/** 1 マスだけを描く(読み上げ用の盤面で使う) */
+internal fun DrawScope.drawPixelCell(board: Board, index: Int, colors: GameColors, sprites: PixelSprites) {
+    val rect = Rect(0f, 0f, size.width, size.height)
+    val dot = pixelDot(size.width)
+    sprites.prepare(dot, colors)
+    when (board.state(index)) {
+        CellState.HIDDEN, CellState.FLAGGED -> {
+            drawRect(colors.hiddenCell)
+            val lightPath = Path()
+            val darkPath = Path()
+            pixelBevel(lightPath, darkPath, 0f, 0f, size.width, size.height, dot, BEVEL_DOTS)
+            drawPath(lightPath, colors.bevelLight ?: Color.White)
+            drawPath(darkPath, colors.bevelDark ?: Color.Gray)
+        }
+        CellState.REVEALED -> {
+            drawRect(if (board.explodedIndex == index) colors.exploded else colors.revealedCell)
+            drawRect(colors.revealedBorder, Offset.Zero, Size(size.width, dot))
+            drawRect(colors.revealedBorder, Offset.Zero, Size(dot, size.height))
+        }
+    }
+    drawPixelCellSymbol(board, index, rect, sprites, board.status == GameStatus.LOST)
+}
 
 /** ドット絵の中身(数字・旗・地雷・×)を、マスの中央に画素の位置をそろえて描く */
 internal fun DrawScope.drawPixelCellSymbol(board: Board, index: Int, rect: Rect, sprites: PixelSprites, gameOver: Boolean) {

@@ -99,32 +99,32 @@ struct ThemePalette {
     )
 
     static let retro = ThemePalette(
-        background: UIColor(hex: 0xC4C0B6),
+        background: UIColor(hex: 0xB9BAB7),
         pattern: nil,
         glowCenter: nil,
-        panel: UIColor(hex: 0xD6D2C8),
-        panelBorder: UIColor(hex: 0x8A857A),
-        bevelLight: UIColor(hex: 0xF7F5EF),
-        bevelDark: UIColor(hex: 0x77726A),
-        text: UIColor(hex: 0x1E1C18),
-        secondaryText: UIColor(hex: 0x4F4B44),
-        accent: UIColor(hex: 0x1D4E9E),
+        panel: UIColor(hex: 0xC7C8C5),
+        panelBorder: UIColor(hex: 0x8A8B88),
+        bevelLight: UIColor(hex: 0xFAFAF7),
+        bevelDark: UIColor(hex: 0x6C6D6A),
+        text: UIColor(hex: 0x191919),
+        secondaryText: UIColor(hex: 0x4A4B48),
+        accent: UIColor(hex: 0x1C3FD4),
         onAccent: .white,
-        counterText: UIColor(hex: 0xFFB000),
-        counterBackground: UIColor(hex: 0x1A1406),
+        counterText: UIColor(hex: 0xFF3D21),
+        counterBackground: UIColor(hex: 0x160606),
         glow: false,
-        hiddenCell: UIColor(hex: 0xD6D2C8),
-        hiddenBorder: UIColor(hex: 0x8A857A),
-        revealedCell: UIColor(hex: 0xB8B4AA),
-        revealedBorder: UIColor(hex: 0x8E8A80),
-        exploded: UIColor(hex: 0xE0442E),
-        flag: UIColor(hex: 0xC8321E),
-        mine: UIColor(hex: 0x1E1C18),
-        mineOnExploded: UIColor(hex: 0x1E1C18),
-        wrongFlag: UIColor(hex: 0xC8321E),
-        numbers: [0x1F4FBF, 0x2E7D32, 0xC62828, 0x3F2A9E, 0x8D3B1F, 0x00838F, 0x6A1B9A, 0x424242].map { UIColor(hex: $0) },
-        segmentTrack: UIColor(hex: 0xB8B4AA),
-        segmentSelected: UIColor(hex: 0xE8E5DD),
+        hiddenCell: UIColor(hex: 0xC7C8C5),
+        hiddenBorder: UIColor(hex: 0x8A8B88),
+        revealedCell: UIColor(hex: 0xB4B5B2),
+        revealedBorder: UIColor(hex: 0x8A8B88),
+        exploded: UIColor(hex: 0xE5341F),
+        flag: UIColor(hex: 0xD9271B),
+        mine: UIColor(hex: 0x191919),
+        mineOnExploded: UIColor(hex: 0x191919),
+        wrongFlag: UIColor(hex: 0xD9271B),
+        numbers: [0x1C3FD4, 0x1B7A22, 0xD2271D, 0x16298A, 0x7D1913, 0x0E7D7B, 0x1A1A1A, 0x5C5D5E].map { UIColor(hex: $0) },
+        segmentTrack: UIColor(hex: 0xB4B5B2),
+        segmentSelected: UIColor(hex: 0xD4D5D2),
         cornerRatio: 0,
         monospacedNumbers: true,
         colorScheme: .light
@@ -190,31 +190,17 @@ struct HexPattern: Shape {
 
 // MARK: - パネル(カウンター・ボタン・結果表示の下地)
 
-/// 立体の縁。raised で浮き上がり、そうでなければへこみ
+/// ドットの階段になった立体の縁(左上または右下)
 struct BevelEdge: Shape {
     let topLeft: Bool
-    let width: CGFloat
+    var dot: CGFloat = 2
+    var dots: Int = 2
 
     func path(in r: CGRect) -> Path {
-        var p = Path()
-        let w = width
-        if topLeft {
-            p.move(to: CGPoint(x: r.minX, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.minX, y: r.minY))
-            p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
-            p.addLine(to: CGPoint(x: r.maxX - w, y: r.minY + w))
-            p.addLine(to: CGPoint(x: r.minX + w, y: r.minY + w))
-            p.addLine(to: CGPoint(x: r.minX + w, y: r.maxY - w))
-        } else {
-            p.move(to: CGPoint(x: r.maxX, y: r.minY))
-            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.minX + w, y: r.maxY - w))
-            p.addLine(to: CGPoint(x: r.maxX - w, y: r.maxY - w))
-            p.addLine(to: CGPoint(x: r.maxX - w, y: r.minY + w))
-        }
-        p.closeSubpath()
-        return p
+        let light = CGMutablePath()
+        let dark = CGMutablePath()
+        PixelArt.addBevel(light: light, dark: dark, rect: r, dot: dot, dots: dots)
+        return Path(topLeft ? light : dark)
     }
 }
 
@@ -239,8 +225,8 @@ struct ThemedPanel: ViewModifier {
             .overlay {
                 if let light = palette.bevelLight, let dark = palette.bevelDark {
                     ZStack {
-                        BevelEdge(topLeft: true, width: 3).fill(Color(sunken ? dark : light))
-                        BevelEdge(topLeft: false, width: 3).fill(Color(sunken ? light : dark))
+                        BevelEdge(topLeft: true).fill(Color(sunken ? dark : light))
+                        BevelEdge(topLeft: false).fill(Color(sunken ? light : dark))
                     }
                     .allowsHitTesting(false)
                 } else {

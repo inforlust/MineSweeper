@@ -75,6 +75,7 @@ fun AccessibleBoard(
     val colors = LocalGameColors.current
     val measurer = rememberTextMeasurer()
     val glowPx = with(LocalDensity.current) { 10.dp.toPx() }
+    val sprites = remember { PixelSprites() }
     val numbers = remember(colors, measurer) { measureNumbers(colors, 26.sp, measurer, glowPx) }
     val rowWidth = (CellSize + CellGap) * board.columns + 16.dp
     Box(modifier.horizontalScroll(horizontal)) {
@@ -82,7 +83,7 @@ fun AccessibleBoard(
             items(board.rows) { row ->
                 Row {
                     for (column in 0 until board.columns) {
-                        AccessibleCell(board, boardVersion, row * board.columns + column, flagMode, numbers, onTap, onLongPress)
+                        AccessibleCell(board, boardVersion, row * board.columns + column, flagMode, numbers, sprites, onTap, onLongPress)
                     }
                 }
             }
@@ -97,6 +98,7 @@ private fun AccessibleCell(
     index: Int,
     flagMode: Boolean,
     numbers: List<TextLayoutResult>,
+    sprites: PixelSprites,
     onTap: (Int) -> Unit,
     onLongPress: (Int) -> Unit,
 ) {
@@ -129,6 +131,10 @@ private fun AccessibleCell(
             },
     ) {
         boardVersion
+        if (colors.isBeveled) {
+            drawPixelCell(board, index, colors, sprites)
+            return@Canvas
+        }
         val rect = Rect(0f, 0f, size.width, size.height)
         val radius = CornerRadius(size.width * colors.cornerRatio)
         val path = Path().apply { addCell(rect, radius) }
