@@ -7,12 +7,29 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Picker("難易度", selection: $game.difficulty) {
-                    ForEach(Difficulty.allCases) { d in
-                        Text(d.label).tag(d)
+                // 5段階あるので、横に並べず一覧から選ぶ形にする
+                Menu {
+                    Picker("難易度", selection: $game.difficulty) {
+                        ForEach(Difficulty.allCases) { d in
+                            Text("\(d.label)(\(d.detail))").tag(d)
+                        }
                     }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(game.difficulty.label).font(.headline)
+                        Text(game.difficulty.detail)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(.secondarySystemGroupedBackground)))
                 }
-                .pickerStyle(.segmented)
+                .accessibilityLabel("難易度: \(game.difficulty.label)")
+
+                Spacer()
 
                 Button {
                     showSettings = true
@@ -85,7 +102,7 @@ struct Counter: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: systemImage).foregroundStyle(tint)
-            Text(String(format: "%03d", max(min(value, 999), -99)))
+            Text(String(format: "%03d", max(min(value, 99_999), -999)))
                 .font(.system(.title2, design: .monospaced).weight(.bold))
                 .contentTransition(.numericText())
         }
@@ -114,7 +131,7 @@ struct BoardView: View {
             let scrollsV = gridHeight > geo.size.height + 0.5
 
             ScrollView([.horizontal, .vertical], showsIndicators: true) {
-                VStack(spacing: spacing) {
+                LazyVStack(spacing: spacing) {
                     ForEach(0..<board.rows, id: \.self) { r in
                         HStack(spacing: spacing) {
                             ForEach(0..<board.columns, id: \.self) { c in
@@ -142,7 +159,8 @@ struct BoardView: View {
     /// 標準は画面幅に合わせる(最大40pt)。「大」「特大」は最小サイズを保証し、はみ出す分はスクロール
     private func cellSize(width: CGFloat, columns: Int) -> CGFloat {
         let fit = min((width - spacing * CGFloat(columns - 1)) / CGFloat(columns), 40)
-        return max(fit, cellSizeOption.minimumSize)
+        // Hard・Ultra のような大きい盤面でも、指で押せる大きさ(20pt)は必ず確保してスクロールにする
+        return max(fit, cellSizeOption.minimumSize, 20)
     }
 }
 

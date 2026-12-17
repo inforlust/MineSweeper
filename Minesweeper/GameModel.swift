@@ -18,7 +18,7 @@ final class GameModel: ObservableObject {
 
     init() {
         let saved = UserDefaults.standard.string(forKey: "difficulty")
-        let diff = saved.flatMap(Difficulty.init(rawValue:)) ?? .beginner
+        let diff = saved.flatMap(Difficulty.init(rawValue:)) ?? .veryEasy
         difficulty = diff
         board = Board(rows: diff.rows, columns: diff.columns, mines: diff.mines)
     }
@@ -96,7 +96,7 @@ final class GameModel: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 guard !Task.isCancelled, let self else { return }
-                if self.elapsed < 999 { self.elapsed += 1 }
+                if self.elapsed < 99_999 { self.elapsed += 1 }
             }
         }
     }

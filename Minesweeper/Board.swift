@@ -1,41 +1,51 @@
 import Foundation
 
-/// 難易度
+/// 難易度(縦画面に合わせ、横長の盤面は「列 < 行」で持つ)
 enum Difficulty: String, CaseIterable, Identifiable {
-    case beginner, intermediate, expert
+    case veryEasy, easy, standard, hard, ultra
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
-        case .beginner: return "初級"
-        case .intermediate: return "中級"
-        case .expert: return "上級"
+        case .veryEasy: return "Very Easy"
+        case .easy: return "Easy"
+        case .standard: return "Standard"
+        case .hard: return "Hard"
+        case .ultra: return "Ultra"
         }
     }
 
-    /// iPhone の縦画面に合わせて上級は 16列×30行
+    /// 例:「16×30・地雷99」
+    var detail: String { "\(columns)×\(rows)・地雷\(mines)" }
+
     var columns: Int {
         switch self {
-        case .beginner: return 9
-        case .intermediate: return 16
-        case .expert: return 16
+        case .veryEasy: return 9
+        case .easy: return 16
+        case .standard: return 16
+        case .hard: return 32
+        case .ultra: return 64
         }
     }
 
     var rows: Int {
         switch self {
-        case .beginner: return 9
-        case .intermediate: return 16
-        case .expert: return 30
+        case .veryEasy: return 9
+        case .easy: return 16
+        case .standard: return 30
+        case .hard: return 32
+        case .ultra: return 64
         }
     }
 
     var mines: Int {
         switch self {
-        case .beginner: return 10
-        case .intermediate: return 40
-        case .expert: return 99
+        case .veryEasy: return 10
+        case .easy: return 40
+        case .standard: return 99
+        case .hard: return 199
+        case .ultra: return 799
         }
     }
 }
