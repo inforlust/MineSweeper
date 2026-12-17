@@ -2,15 +2,26 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var game = GameModel()
+    @State private var showSettings = false
 
     var body: some View {
         VStack(spacing: 12) {
-            Picker("難易度", selection: $game.difficulty) {
-                ForEach(Difficulty.allCases) { d in
-                    Text(d.label).tag(d)
+            HStack {
+                Picker("難易度", selection: $game.difficulty) {
+                    ForEach(Difficulty.allCases) { d in
+                        Text(d.label).tag(d)
+                    }
                 }
+                .pickerStyle(.segmented)
+
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.title3)
+                }
+                .accessibilityLabel("設定")
             }
-            .pickerStyle(.segmented)
             .padding(.horizontal)
 
             HeaderView(game: game)
@@ -29,6 +40,66 @@ struct ContentView: View {
             }
         }
         .animation(.easeOut(duration: 0.25), value: game.status)
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
+                .presentationDetents([.medium])
+        }
+    }
+}
+
+// MARK: - 設定(タッチ感度)
+
+enum TouchSettings {
+    static let longPressKey = "longPressDuration"
+    static let defaultLongPress = 0.3
+    static let range: ClosedRange<Double> = 0.15...1.0
+}
+
+struct SettingsView: View {
+    @AppStorage(TouchSettings.longPressKey) private var longPressDuration = TouchSettings.defaultLongPress
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("長押しの長さ")
+                            Spacer()
+                            Text(String(format: "%.2f 秒", longPressDuration))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        Slider(value: $longPressDuration, in: TouchSettings.range, step: 0.05) {
+                            Text("長押しの長さ")
+                        } minimumValueLabel: {
+                            Text("敏感").font(.caption)
+                        } maximumValueLabel: {
+                            Text("ゆっくり").font(.caption)
+                        }
+                    }
+                } header: {
+                    Text("タッチ感度")
+                } footer: {
+                    Text("短くすると素早く旗(旗モードでは開く)の操作になりますが、タップのつもりが長押しと判定されやすくなります。")
+                }
+
+                Section {
+                    Button("初期値に戻す") {
+                        longPressDuration = TouchSettings.defaultLongPress
+                    }
+                    .disabled(abs(longPressDuration - TouchSettings.defaultLongPress) < 0.001)
+                }
+            }
+            .navigationTitle("設定")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完了") { dismiss() }
+                }
+            }
+        }
     }
 }
 
@@ -84,6 +155,7 @@ struct Counter: View {
 
 struct BoardView: View {
     @ObservedObject var game: GameModel
+    @AppStorage(TouchSettings.longPressKey) private var longPressDuration = TouchSettings.defaultLongPress
     private let spacing: CGFloat = 2
 
     var body: some View {
@@ -103,7 +175,7 @@ struct BoardView: View {
                                          gameOver: board.status == .lost,
                                          size: size)
                                     .gesture(
-                                        LongPressGesture(minimumDuration: 0.3)
+                                        LongPressGesture(minimumDuration: longPressDuration)
                                             .onEnded { _ in game.longPress(index) }
                                             .exclusively(before: TapGesture().onEnded { game.tap(index) })
                                     )
