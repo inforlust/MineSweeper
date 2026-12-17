@@ -128,7 +128,7 @@ struct Board {
         }
         var generator = Xoshiro256StarStar(seed: seed)
         var candidates = cells.indices.filter { !excluded.contains($0) }
-        candidates.reproducibleShuffle(using: &generator)
+        candidates.batchedPartialShuffle(first: mineCount, using: &generator)
         for i in candidates.prefix(mineCount) {
             cells[i].isMine = true
             for n in neighbors(of: i) {

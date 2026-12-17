@@ -68,28 +68,78 @@ extension UInt64 {
     }
 }
 
-// MARK: - どの端末・どの iOS でも同じ結果になる混ぜ方
+// MARK: - バッチ乱数による部分シャッフル
+//
+// 混ぜ方は Fisher–Yates 法(1938/1964)の枠組みのまま、乱数の作り方を新しい方式にしている。
+//
+// 1. Lemire の「ほぼ割り算なし」の範囲内乱数(2019, ACM TOMACS)
+//    64 ビット乱数 r と上限 b の 128 ビット積の上位 64 ビットを答えにする。
+//    下位 64 ビットが小さいときだけ偏りを消すための割り算と引き直しをする。
+// 2. Brackett-Rozinsky & Lemire の「バッチ乱数」(2024, Software: Practice and Experience)
+//    1 のあまり(下位 64 ビット)に次の上限を掛ければ、次の乱数がまた取れる。
+//    上限の積が 2^64 以下なら、1 回の 64 ビット乱数から何個もまとめて偏りなく作れる。
+// 3. 部分シャッフル
+//    地雷を置くマスの数だけ前から決めれば十分なので、残りは混ぜない。
+//
+// 手順を自前で固定しているので、どの端末・どの iOS でも同じシードなら同じ配置になる。
 
 extension Xoshiro256StarStar {
-    /// 0 ..< bound の整数を偏りなく返す(はみ出す端の値は捨てて引き直す)
-    mutating func nextInt(below bound: Int) -> Int {
-        precondition(bound > 0)
-        let n = UInt64(bound)
-        let threshold = (0 &- n) % n
-        while true {
-            let r = next()
-            if r >= threshold { return Int(r % n) }
+    /// 上限 top, top−1, …, top−count+1 の乱数を、1 回の 64 ビット乱数からまとめて作る。
+    /// product は上限の積(2^64 以下であること)
+    mutating func boundedDescendingBatch(top: Int, count: Int, product: UInt64, into results: inout [Int]) {
+        var leftover = drawBatch(top: top, count: count, into: &results)
+        if leftover < product {
+            // 2^64 を product で割ったあまり。これより小さい leftover は偏りの元なので引き直す
+            let threshold = (0 &- product) % product
+            while leftover < threshold {
+                leftover = drawBatch(top: top, count: count, into: &results)
+            }
         }
+    }
+
+    private mutating func drawBatch(top: Int, count: Int, into results: inout [Int]) -> UInt64 {
+        results.removeAll(keepingCapacity: true)
+        var r = next()
+        for t in 0..<count {
+            let (high, low) = r.multipliedFullWidth(by: UInt64(top - t))
+            results.append(Int(high))
+            r = low
+        }
+        return r
     }
 }
 
 extension Array {
-    /// Fisher–Yates 法で混ぜる。標準の shuffled() は中身が将来変わるかもしれないので、
-    /// 盤面コードで同じ配置を再現できるよう、手順を固定した自前の版を使う
-    mutating func reproducibleShuffle(using generator: inout Xoshiro256StarStar) {
-        guard count > 1 else { return }
-        for i in stride(from: count - 1, to: 0, by: -1) {
-            swapAt(i, generator.nextInt(below: i + 1))
+    /// まとめる乱数の上限の積の上限。2^48 にしておくと、引き直しになる確率は 6.5 万回に 1 回未満
+    private static var batchProductLimit: UInt64 { 1 << 48 }
+
+    /// 前から k 個だけ、偏りなくランダムに選んで並べる(残りの並びは問わない)
+    mutating func batchedPartialShuffle(first k: Int, using generator: inout Xoshiro256StarStar) {
+        let n = count
+        let k = Swift.min(k, n - 1)
+        guard k > 0 else { return }
+        var results: [Int] = []
+        results.reserveCapacity(16)
+        var i = 0
+        while i < k {
+            // 上限 n−i, n−i−1, … を、積が限度を超えない数だけまとめる
+            var product: UInt64 = 1
+            var batch = 0
+            while i + batch < k {
+                let (next, overflow) = product.multipliedReportingOverflow(by: UInt64(n - i - batch))
+                if overflow || next > Self.batchProductLimit { break }
+                product = next
+                batch += 1
+            }
+            if batch == 0 {
+                batch = 1
+                product = UInt64(n - i)
+            }
+            generator.boundedDescendingBatch(top: n - i, count: batch, product: product, into: &results)
+            for t in 0..<batch {
+                swapAt(i + t, i + t + results[t])
+            }
+            i += batch
         }
     }
 }
