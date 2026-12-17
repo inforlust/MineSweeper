@@ -66,13 +66,20 @@ enum GameStatus: Equatable {
 }
 
 /// UI に依存しないゲームロジック
+/// 旗の数・開いたマスの数は毎回数え直さず、カウンタで持つ(大きい盤面でも軽くするため)
 struct Board {
+    /// ゲームごとに変わる ID。新しいゲームになったことを画面側が見分けるのに使う
+    let gameID = UUID()
     let rows: Int
     let columns: Int
     let mineCount: Int
     private(set) var cells: [Cell]
     private(set) var status: GameStatus = .ready
     private(set) var explodedIndex: Int?
+    private(set) var flagCount = 0
+    private(set) var revealedCount = 0
+    /// 盤面が変わるたびに増える。画面側はこれが変わったときだけ描き直す
+    private(set) var version = 0
 
     init(rows: Int, columns: Int, mines: Int) {
         self.rows = rows
@@ -81,18 +88,16 @@ struct Board {
         self.cells = (0..<(rows * columns)).map { Cell(id: $0) }
     }
 
-    var flagCount: Int { cells.filter { $0.state == .flagged }.count }
     var remainingMines: Int { mineCount - flagCount }
+    private var safeCellCount: Int { cells.count - mineCount }
 
     func neighbors(of index: Int) -> [Int] {
         let r = index / columns, c = index % columns
         var result: [Int] = []
-        for dr in -1...1 {
-            for dc in -1...1 where !(dr == 0 && dc == 0) {
-                let nr = r + dr, nc = c + dc
-                if nr >= 0, nr < rows, nc >= 0, nc < columns {
-                    result.append(nr * columns + nc)
-                }
+        result.reserveCapacity(8)
+        for nr in max(r - 1, 0)...min(r + 1, rows - 1) {
+            for nc in max(c - 1, 0)...min(c + 1, columns - 1) where !(nr == r && nc == c) {
+                result.append(nr * columns + nc)
             }
         }
         return result
@@ -107,9 +112,9 @@ struct Board {
         let candidates = cells.indices.filter { !excluded.contains($0) }.shuffled()
         for i in candidates.prefix(mineCount) {
             cells[i].isMine = true
-        }
-        for i in cells.indices {
-            cells[i].adjacentMines = neighbors(of: i).filter { cells[$0].isMine }.count
+            for n in neighbors(of: i) {
+                cells[n].adjacentMines += 1
+            }
         }
     }
 
@@ -121,21 +126,24 @@ struct Board {
             placeMines(avoiding: index)
             status = .playing
         }
+        let changed: Bool
         let cell = cells[index]
         switch cell.state {
         case .flagged:
-            return false
+            changed = false
         case .revealed:
-            return chord(index)
+            changed = chord(index)
         case .hidden:
             if cell.isMine {
                 explode(at: index)
-                return true
+            } else {
+                floodReveal(from: index)
+                checkWin()
             }
-            floodReveal(from: index)
-            checkWin()
-            return true
+            changed = true
         }
+        if changed { version += 1 }
+        return changed
     }
 
     /// 数字マスをタップしたとき、周囲の旗の数が数字以上なら、旗のないマスを一括で開く
@@ -164,8 +172,11 @@ struct Board {
         while let i = stack.popLast() {
             guard cells[i].state == .hidden, !cells[i].isMine else { continue }
             cells[i].state = .revealed
+            revealedCount += 1
             if cells[i].adjacentMines == 0 {
-                stack.append(contentsOf: neighbors(of: i).filter { cells[$0].state == .hidden })
+                for n in neighbors(of: i) where cells[n].state == .hidden {
+                    stack.append(n)
+                }
             }
         }
     }
@@ -179,12 +190,11 @@ struct Board {
     }
 
     private mutating func checkWin() {
-        let allSafeRevealed = cells.allSatisfy { $0.isMine || $0.state == .revealed }
-        if allSafeRevealed {
-            status = .won
-            for i in cells.indices where cells[i].isMine {
-                cells[i].state = .flagged
-            }
+        guard revealedCount == safeCellCount else { return }
+        status = .won
+        for i in cells.indices where cells[i].isMine && cells[i].state != .flagged {
+            cells[i].state = .flagged
+            flagCount += 1
         }
     }
 
@@ -193,10 +203,16 @@ struct Board {
     mutating func toggleFlag(_ index: Int) -> Bool {
         guard status == .ready || status == .playing else { return false }
         switch cells[index].state {
-        case .hidden: cells[index].state = .flagged
-        case .flagged: cells[index].state = .hidden
-        case .revealed: return false
+        case .hidden:
+            cells[index].state = .flagged
+            flagCount += 1
+        case .flagged:
+            cells[index].state = .hidden
+            flagCount -= 1
+        case .revealed:
+            return false
         }
+        version += 1
         return true
     }
 }

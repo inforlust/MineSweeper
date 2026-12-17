@@ -23,7 +23,7 @@ cd Minesweeper && xcodegen generate && open Minesweeper.xcodeproj
 ### B. 手動
 1. Xcode で File > New > Project > iOS App(Interface: SwiftUI)を作り、名前を `Minesweeper` にする
 2. 自動で作られた `ContentView.swift` と `MinesweeperApp.swift` を削除
-3. `Minesweeper/` フォルダ内の 5 つの .swift ファイルをプロジェクトにドラッグ
+3. `Minesweeper/` フォルダ内の 6 つの .swift ファイルをプロジェクトにドラッグ
 
 ### iPhone 実機で動かす
 iPhone を Mac に接続 → Signing & Capabilities で自分の Apple ID の Team を選ぶ → 実行先を iPhone にして ▶。
