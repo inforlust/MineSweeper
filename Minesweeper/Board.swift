@@ -128,13 +128,14 @@ struct Board {
         }
     }
 
-    /// 数字マスをタップしたとき、周囲の旗の数が一致していれば残りを一括で開く
+    /// 数字マスをタップしたとき、周囲の旗の数が数字以上なら、旗のないマスを一括で開く
+    /// (旗が多すぎる=どこかの旗が間違っている場合、地雷を開いてしまうことがある)
     private mutating func chord(_ index: Int) -> Bool {
         let cell = cells[index]
         guard cell.adjacentMines > 0 else { return false }
         let around = neighbors(of: index)
         let flags = around.filter { cells[$0].state == .flagged }.count
-        guard flags == cell.adjacentMines else { return false }
+        guard flags >= cell.adjacentMines else { return false }
         var changed = false
         for n in around where cells[n].state == .hidden {
             if cells[n].isMine {
