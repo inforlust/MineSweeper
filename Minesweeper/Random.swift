@@ -1,22 +1,32 @@
 import Foundation
 
-/// 地雷の配置に使う乱数生成器:xoshiro256**(Blackman & Vigna, 2018)
+/// 地雷の配置に使う乱数生成器:xoshiro512**(Blackman & Vigna, 2018)
 ///
-/// - 64 ビットの数を 4 つ持つ状態から、とても速く質の高い乱数を作る比較的新しい方式
-/// - 周期は 2^256 − 1(事実上くり返さない)
+/// - 64 ビットの数を 8 つ(合計 512 ビット)持つ状態から、速く質の高い 64 ビット乱数を作る
+/// - 周期は 2^512 − 1、7 次元まで均等に分布する
 /// - 「シード」(64 ビットの数 1 つ)が同じなら、同じ乱数の列になる。
 ///   シードは端末の安全な乱数源から毎回新しく取るので、盤面は毎回変わる
+///   (シードが 64 ビットなので、出てくる盤面の種類は最大 2^64 通り)
 /// - 暗号用ではない(ゲームの盤面づくりには十分)
-struct Xoshiro256StarStar: RandomNumberGenerator {
-    private var s0, s1, s2, s3: UInt64
+struct Xoshiro512StarStar: RandomNumberGenerator {
+    private var s0, s1, s2, s3, s4, s5, s6, s7: UInt64
 
     init(seed: UInt64) {
-        // シード 1 つから 4 つの状態を作る(作者推奨の SplitMix64 を使う。全部 0 になることもない)
+        // シード 1 つから 8 つの状態を作る(作者推奨の SplitMix64 を使う。全部 0 になることもない)
         var mixer = SplitMix64(state: seed)
         s0 = mixer.next()
         s1 = mixer.next()
         s2 = mixer.next()
         s3 = mixer.next()
+        s4 = mixer.next()
+        s5 = mixer.next()
+        s6 = mixer.next()
+        s7 = mixer.next()
+    }
+
+    /// 8 つの状態をそのまま与える(動作確認用。全部 0 は不可)
+    init(state: (UInt64, UInt64, UInt64, UInt64, UInt64, UInt64, UInt64, UInt64)) {
+        (s0, s1, s2, s3, s4, s5, s6, s7) = state
     }
 
     @inline(__always)
@@ -26,13 +36,17 @@ struct Xoshiro256StarStar: RandomNumberGenerator {
 
     mutating func next() -> UInt64 {
         let result = Self.rotateLeft(s1 &* 5, 7) &* 9
-        let t = s1 << 17
+        let t = s1 << 11
         s2 ^= s0
-        s3 ^= s1
+        s5 ^= s1
         s1 ^= s2
-        s0 ^= s3
-        s2 ^= t
-        s3 = Self.rotateLeft(s3, 45)
+        s7 ^= s3
+        s3 ^= s4
+        s4 ^= s5
+        s0 ^= s6
+        s6 ^= s7
+        s6 ^= t
+        s7 = Self.rotateLeft(s7, 21)
         return result
     }
 }
@@ -83,7 +97,7 @@ extension UInt64 {
 //
 // 手順を自前で固定しているので、どの端末・どの iOS でも同じシードなら同じ配置になる。
 
-extension Xoshiro256StarStar {
+extension Xoshiro512StarStar {
     /// 上限 top, top−1, …, top−count+1 の乱数を、1 回の 64 ビット乱数からまとめて作る。
     /// product は上限の積(2^64 以下であること)
     mutating func boundedDescendingBatch(top: Int, count: Int, product: UInt64, into results: inout [Int]) {
@@ -114,7 +128,7 @@ extension Array {
     private static var batchProductLimit: UInt64 { 1 << 48 }
 
     /// 前から k 個だけ、偏りなくランダムに選んで並べる(残りの並びは問わない)
-    mutating func batchedPartialShuffle(first k: Int, using generator: inout Xoshiro256StarStar) {
+    mutating func batchedPartialShuffle(first k: Int, using generator: inout Xoshiro512StarStar) {
         let n = count
         let k = Swift.min(k, n - 1)
         guard k > 0 else { return }

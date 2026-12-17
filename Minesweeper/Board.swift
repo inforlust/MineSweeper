@@ -126,7 +126,7 @@ struct Board {
         if cells.count - excluded.count < mineCount {
             excluded = [index] // 盤面が狭すぎる場合はタップ位置のみ除外
         }
-        var generator = Xoshiro256StarStar(seed: seed)
+        var generator = Xoshiro512StarStar(seed: seed)
         var candidates = cells.indices.filter { !excluded.contains($0) }
         candidates.batchedPartialShuffle(first: mineCount, using: &generator)
         for i in candidates.prefix(mineCount) {
