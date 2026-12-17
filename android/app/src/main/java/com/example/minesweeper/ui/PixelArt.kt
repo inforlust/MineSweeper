@@ -1,0 +1,207 @@
+package com.example.minesweeper.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.minesweeper.game.Board
+import com.example.minesweeper.game.CellState
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * レトロテーマ用のドット絵(このアプリのために描いたもの)。
+ * 1 文字が 1 ドット。'.' は透明、それ以外の文字はドットの色の種類を表す。
+ * iPhone 版(PixelArt.swift)と同じデータ。
+ */
+internal object PixelGlyphs {
+    /** 数字 1〜8(7×9 ドット、縦の線は 2 ドットの太さ) */
+    val digits: List<List<String>> = listOf(
+        listOf("..##...", ".###...", "####...", "..##...", "..##...", "..##...", "..##...", "..##...", "######."),
+        listOf(".#####.", "##...##", ".....##", "....##.", "..###..", ".##....", "##.....", "##.....", "#######"),
+        listOf("######.", ".....##", ".....##", "..####.", ".....##", ".....##", ".....##", "##...##", ".#####."),
+        listOf("...###.", "..####.", ".##.##.", "##..##.", "##..##.", "#######", "....##.", "....##.", "....##."),
+        listOf("#######", "##.....", "##.....", "######.", ".....##", ".....##", ".....##", "##...##", ".#####."),
+        listOf("..####.", ".##....", "##.....", "######.", "##...##", "##...##", "##...##", "##...##", ".#####."),
+        listOf("#######", "##...##", ".....##", "....##.", "...##..", "..##...", "..##...", "..##...", "..##..."),
+        listOf(".#####.", "##...##", "##...##", ".#####.", "##...##", "##...##", "##...##", "##...##", ".#####."),
+    )
+
+    /** 旗(F:布、P:棒と台) */
+    val flag = listOf(
+        "...FFF...",
+        "...FFFFF.",
+        "...FFFFFF",
+        "...FFFFF.",
+        "...FFF...",
+        "...PP....",
+        "...PP....",
+        ".PPPPPP..",
+        "PPPPPPPP.",
+    )
+
+    /** 地雷(M:本体、W:光) */
+    val mine = listOf(
+        "....M....",
+        ".M.MMM.M.",
+        "..MMMMM..",
+        ".MMWWMMM.",
+        "MMMWWMMMM",
+        ".MMMMMMM.",
+        "..MMMMM..",
+        ".M.MMM.M.",
+        "....M....",
+    )
+
+    /** 間違った旗の×(X) */
+    val cross = listOf(
+        "##.....##",
+        "###...###",
+        ".###.###.",
+        "..#####..",
+        "...###...",
+        "..#####..",
+        ".###.###.",
+        "###...###",
+        "##.....##",
+    )
+
+    /**
+     * 電光表示の数字。9×13 ドットの 7 つの棒(a〜g)を、点いている棒だけ明るく塗る。
+     * 棒ごとのドットの位置(列, 行)
+     */
+    val segments: Map<Char, List<Pair<Int, Int>>> = buildMap {
+        fun row(r: Int, from: Int, to: Int) = (from..to).map { it to r }
+        fun col(c: Int, from: Int, to: Int) = (from..to).map { c to it }
+        put('a', row(0, 1, 7) + row(1, 2, 6))
+        put('b', col(8, 1, 5) + col(7, 2, 4))
+        put('c', col(8, 7, 11) + col(7, 8, 10))
+        put('d', row(12, 1, 7) + row(11, 2, 6))
+        put('e', col(0, 7, 11) + col(1, 8, 10))
+        put('f', col(0, 1, 5) + col(1, 2, 4))
+        put('g', row(5, 2, 6) + row(6, 1, 7) + row(7, 2, 6))
+    }
+    const val SEGMENT_COLUMNS = 9
+    const val SEGMENT_ROWS = 13
+
+    val segmentsOn: Map<Char, String> = mapOf(
+        '0' to "abcdef", '1' to "bc", '2' to "abged", '3' to "abgcd", '4' to "fgbc",
+        '5' to "afgcd", '6' to "afgedc", '7' to "abc", '8' to "abcdefg", '9' to "abcdfg", '-' to "g",
+    )
+}
+
+/** ドット絵を、指定したドットの大きさで画像にする */
+internal fun pixelSprite(art: List<String>, dot: Float, colorOf: (Char) -> Color): ImageBitmap {
+    val d = max(1, dot.roundToInt())
+    val image = ImageBitmap(art[0].length * d, art.size * d)
+    val canvas = androidx.compose.ui.graphics.Canvas(image)
+    val paint = Paint().apply { isAntiAlias = false }
+    art.forEachIndexed { y, line ->
+        line.forEachIndexed { x, ch ->
+            if (ch != '.') {
+                paint.color = colorOf(ch)
+                canvas.drawRect((x * d).toFloat(), (y * d).toFloat(), ((x + 1) * d).toFloat(), ((y + 1) * d).toFloat(), paint)
+            }
+        }
+    }
+    return image
+}
+
+/** レトロの盤面用のドット絵。マスの大きさや色が変わったときだけ作り直す */
+internal class PixelSprites {
+    private var dotKey = -1f
+    private var colorsKey: GameColors? = null
+    var numbers: List<ImageBitmap> = emptyList(); private set
+    var flag: ImageBitmap? = null; private set
+    var cross: ImageBitmap? = null; private set
+    var mine: ImageBitmap? = null; private set
+    var explodedMine: ImageBitmap? = null; private set
+
+    fun prepare(dot: Float, colors: GameColors) {
+        if (dot == dotKey && colors == colorsKey) return
+        dotKey = dot
+        colorsKey = colors
+        val light = colors.bevelLight ?: Color.White
+        numbers = PixelGlyphs.digits.mapIndexed { i, art -> pixelSprite(art, dot) { colors.numbers[i] } }
+        flag = pixelSprite(PixelGlyphs.flag, dot) { if (it == 'F') colors.flag else colors.mine }
+        cross = pixelSprite(PixelGlyphs.cross, dot) { colors.wrongFlag }
+        mine = pixelSprite(PixelGlyphs.mine, dot) { if (it == 'W') light else colors.mine }
+        explodedMine = pixelSprite(PixelGlyphs.mine, dot) { if (it == 'W') light else colors.mineOnExploded }
+    }
+}
+
+/** マスの大きさから、ドット絵の 1 ドットの大きさ(画面の画素の整数倍)を決める */
+internal fun pixelDot(cell: Float): Float = max(1f, floor(cell / 16f))
+
+/** ドット絵の中身(数字・旗・地雷・×)を、マスの中央に画素の位置をそろえて描く */
+internal fun DrawScope.drawPixelCellSymbol(board: Board, index: Int, rect: Rect, sprites: PixelSprites, gameOver: Boolean) {
+    val image = when (board.state(index)) {
+        CellState.HIDDEN -> null
+        CellState.FLAGGED -> if (gameOver && !board.isMine(index)) sprites.cross else sprites.flag
+        CellState.REVEALED ->
+            if (board.isMine(index)) {
+                if (board.explodedIndex == index) sprites.explodedMine else sprites.mine
+            } else {
+                val n = board.adjacentMines(index)
+                if (n > 0) sprites.numbers.getOrNull(n - 1) else null
+            }
+    } ?: return
+    drawImage(
+        image,
+        topLeft = Offset(
+            (rect.center.x - image.width / 2f).roundToInt().toFloat(),
+            (rect.center.y - image.height / 2f).roundToInt().toFloat(),
+        ),
+    )
+}
+
+/**
+ * ドットの階段になった立体の縁。左上(明るい側)と右下(暗い側)を別々の Path に足す。
+ * 角の斜めの部分は 1 ドットずつの階段になる
+ */
+internal fun pixelBevel(light: Path, dark: Path, left: Float, top: Float, right: Float, bottom: Float, dot: Float, dots: Int) {
+    for (i in 0 until dots) {
+        val o = i * dot
+        // 上の i 段目と左の i 列目(右端・下端の i ドット手前まで)
+        light.addRect(Rect(left, top + o, right - o, top + o + dot))
+        light.addRect(Rect(left + o, top, left + o + dot, bottom - o))
+        // 下の i 段目と右の i 列目
+        dark.addRect(Rect(left + o + dot, bottom - o - dot, right, bottom - o))
+        dark.addRect(Rect(right - o - dot, top + o + dot, right - o, bottom))
+    }
+}
+
+/**
+ * ドットで組んだ 7 つの棒の電光表示(レトロのカウンター)。
+ * 消えている棒もうっすら見せて、電光掲示板らしくする
+ */
+@Composable
+internal fun SegmentDisplay(text: String, color: Color, modifier: Modifier = Modifier, dot: Dp = 2.dp) {
+    val gap = 2
+    val columns = text.length * PixelGlyphs.SEGMENT_COLUMNS + (text.length - 1) * gap
+    Canvas(modifier.size(dot * columns, dot * PixelGlyphs.SEGMENT_ROWS)) {
+        val d = dot.toPx()
+        val dim = color.copy(alpha = 0.16f)
+        text.forEachIndexed { i, ch ->
+            val on = PixelGlyphs.segmentsOn[ch] ?: ""
+            val x0 = i * (PixelGlyphs.SEGMENT_COLUMNS + gap) * d
+            for ((name, dots) in PixelGlyphs.segments) {
+                val c = if (name in on) color else dim
+                for ((x, y) in dots) {
+                    drawRect(c, Offset(x0 + x * d, y * d), Size(d, d))
+                }
+            }
+        }
+    }
+}
