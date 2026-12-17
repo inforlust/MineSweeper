@@ -2,3 +2,11 @@
 xcuserdata/
 DerivedData/
 .DS_Store
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.idea/
+*.iml

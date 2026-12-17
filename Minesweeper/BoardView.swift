@@ -11,9 +11,11 @@ struct BoardView: View {
     @ObservedObject var game: GameModel
     @AppStorage(TouchSettings.longPressKey) private var longPressDuration = TouchSettings.defaultLongPress
     @AppStorage(CellSizeOption.key) private var cellSizeOption = CellSizeOption.fit
+    @AppStorage(AppTheme.key) private var theme = AppTheme.modern
 
     var body: some View {
         BoardRepresentable(
+            theme: theme,
             board: game.board,
             flagMode: game.flagMode,
             minimumCellSize: cellSizeOption.minimumSize,
@@ -25,6 +27,7 @@ struct BoardView: View {
 }
 
 private struct BoardRepresentable: UIViewRepresentable {
+    let theme: AppTheme
     let board: Board
     let flagMode: Bool
     let minimumCellSize: CGFloat
@@ -37,6 +40,7 @@ private struct BoardRepresentable: UIViewRepresentable {
     }
 
     func updateUIView(_ view: BoardScrollView, context: Context) {
+        view.setTheme(theme)
         view.onTap = onTap
         view.onLongPress = onLongPress
         view.flagMode = flagMode
@@ -121,6 +125,16 @@ final class BoardScrollView: UIScrollView {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    /// 見た目のテーマ
+    private(set) var theme: AppTheme = .modern
+    var palette: ThemePalette { theme.palette }
+
+    func setTheme(_ newTheme: AppTheme) {
+        guard newTheme != theme else { return }
+        theme = newTheme
+        canvas.themeDidChange()
     }
 
     func update(board newBoard: Board, minimumCellSize newMinimum: CGFloat) {
@@ -412,13 +426,7 @@ final class BoardCellAccessibilityElement: UIAccessibilityElement {
 final class BoardCanvasView: UIView {
     weak var owner: BoardScrollView?
 
-    private static let hiddenColor = UIColor(red: 0.36, green: 0.55, blue: 0.86, alpha: 1)
-    private static let numberColors: [UIColor] = [
-        .systemBlue, .systemGreen, .systemRed, .systemPurple,
-        .systemBrown, .systemTeal, .systemPink, .systemGray,
-    ]
-
-    /// マスの大きさが変わったときだけ作り直す、数字と記号の画像
+    /// マスの大きさやテーマが変わったときだけ作り直す、数字と記号の画像
     private var cachedSize: CGFloat = -1
     private var numberImages: [UIImage] = []
     private var flagImage: UIImage?
@@ -429,22 +437,24 @@ final class BoardCanvasView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         contentMode = .redraw
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: BoardCanvasView, _) in
-            view.cachedSize = -1
-            view.setNeedsDisplay()
-        }
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
     }
 
+    func themeDidChange() {
+        cachedSize = -1
+        setNeedsDisplay()
+    }
+
     override func draw(_ rect: CGRect) {
         guard let owner, let board = owner.board, let context = UIGraphicsGetCurrentContext() else { return }
+        let palette = owner.palette
         let size = owner.cellSize
         let pitch = size + owner.spacing
         let padding = owner.padding
-        prepareImages(for: size)
+        prepareImages(for: size, palette: palette)
 
         // 盤面の座標で描く
         let origin = frame.origin
@@ -457,9 +467,21 @@ final class BoardCanvasView: UIView {
         let lastRow = min(Int(floor((area.maxY - padding) / pitch)), board.rows - 1)
         guard firstColumn <= lastColumn, firstRow <= lastRow else { return }
 
-        let radius = size * 0.18
+        let radius = size * palette.cornerRatio
+        func add(_ path: CGMutablePath, _ r: CGRect) {
+            if radius > 0 {
+                path.addRoundedRect(in: r, cornerWidth: radius, cornerHeight: radius)
+            } else {
+                path.addRect(r)
+            }
+        }
+
         let hiddenPath = CGMutablePath()
         let revealedPath = CGMutablePath()
+        // レトロの立体の縁(左上が明るく、右下が暗い)
+        let bevelLightPath = CGMutablePath()
+        let bevelDarkPath = CGMutablePath()
+        let bevel = max(1.5, size * 0.12)
         var explodedRect: CGRect?
         var symbols: [(UIImage, CGRect)] = []
         let gameOver = board.status == .lost
@@ -474,18 +496,21 @@ final class BoardCanvasView: UIView {
                                       y: padding + CGFloat(row) * pitch,
                                       width: size, height: size)
                 switch cell.state {
-                case .hidden:
-                    hiddenPath.addRoundedRect(in: cellRect, cornerWidth: radius, cornerHeight: radius)
-                case .flagged:
-                    hiddenPath.addRoundedRect(in: cellRect, cornerWidth: radius, cornerHeight: radius)
-                    let image = (gameOver && !cell.isMine) ? wrongFlagImage : flagImage
-                    if showSymbols, let image { symbols.append((image, cellRect)) }
+                case .hidden, .flagged:
+                    add(hiddenPath, cellRect)
+                    if palette.isBeveled {
+                        Self.addBevel(light: bevelLightPath, dark: bevelDarkPath, rect: cellRect, width: bevel)
+                    }
+                    if cell.state == .flagged, showSymbols {
+                        let image = (gameOver && !cell.isMine) ? wrongFlagImage : flagImage
+                        if let image { symbols.append((image, cellRect)) }
+                    }
                 case .revealed:
                     if board.explodedIndex == index {
                         explodedRect = cellRect
                         if showSymbols, let explodedMineImage { symbols.append((explodedMineImage, cellRect)) }
                     } else {
-                        revealedPath.addRoundedRect(in: cellRect, cornerWidth: radius, cornerHeight: radius)
+                        add(revealedPath, cellRect)
                         guard showSymbols else { continue }
                         if cell.isMine {
                             if let mineImage { symbols.append((mineImage, cellRect)) }
@@ -498,15 +523,41 @@ final class BoardCanvasView: UIView {
         }
 
         // 同じ色のマスはまとめて 1 回で塗る
-        context.addPath(hiddenPath)
-        context.setFillColor(Self.hiddenColor.cgColor)
+        context.addPath(revealedPath)
+        context.setFillColor(palette.revealedCell.cgColor)
         context.fillPath()
         context.addPath(revealedPath)
-        context.setFillColor(UIColor.secondarySystemGroupedBackground.cgColor)
+        context.setStrokeColor(palette.revealedBorder.cgColor)
+        context.setLineWidth(max(0.5, size * 0.03))
+        context.strokePath()
+
+        context.addPath(hiddenPath)
+        context.setFillColor(palette.hiddenCell.cgColor)
         context.fillPath()
+        if palette.isBeveled, let light = palette.bevelLight, let dark = palette.bevelDark {
+            context.addPath(bevelLightPath)
+            context.setFillColor(light.cgColor)
+            context.fillPath()
+            context.addPath(bevelDarkPath)
+            context.setFillColor(dark.cgColor)
+            context.fillPath()
+        } else if palette.glow {
+            // ネオン:太く薄い線の上に、細く明るい線を重ねて光って見せる(影の処理より軽い)
+            context.addPath(hiddenPath)
+            context.setStrokeColor(palette.hiddenBorder.withAlphaComponent(0.22).cgColor)
+            context.setLineWidth(max(1, size * 0.14))
+            context.strokePath()
+            context.addPath(hiddenPath)
+            context.setStrokeColor(palette.hiddenBorder.withAlphaComponent(0.9).cgColor)
+            context.setLineWidth(max(0.75, size * 0.045))
+            context.strokePath()
+        }
+
         if let explodedRect {
-            context.addPath(CGPath(roundedRect: explodedRect, cornerWidth: radius, cornerHeight: radius, transform: nil))
-            context.setFillColor(UIColor.systemRed.cgColor)
+            let path = CGMutablePath()
+            add(path, explodedRect)
+            context.addPath(path)
+            context.setFillColor(palette.exploded.cgColor)
             context.fillPath()
         }
 
@@ -517,30 +568,59 @@ final class BoardCanvasView: UIView {
         }
     }
 
-    /// 数字と記号を、今のマスの大きさ・ライト/ダークに合わせて一度だけ画像にしておく
-    private func prepareImages(for size: CGFloat) {
+    private static func addBevel(light: CGMutablePath, dark: CGMutablePath, rect r: CGRect, width w: CGFloat) {
+        light.addLines(between: [
+            CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
+            CGPoint(x: r.maxX - w, y: r.minY + w), CGPoint(x: r.minX + w, y: r.minY + w), CGPoint(x: r.minX + w, y: r.maxY - w),
+        ])
+        light.closeSubpath()
+        dark.addLines(between: [
+            CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY),
+            CGPoint(x: r.minX + w, y: r.maxY - w), CGPoint(x: r.maxX - w, y: r.maxY - w), CGPoint(x: r.maxX - w, y: r.minY + w),
+        ])
+        dark.closeSubpath()
+    }
+
+    /// 数字と記号を、今のマスの大きさ・テーマに合わせて一度だけ画像にしておく
+    private func prepareImages(for size: CGFloat, palette: ThemePalette) {
         guard size != cachedSize else { return }
         cachedSize = size
 
-        let font = UIFont.systemFont(ofSize: size * 0.6, weight: .heavy)
-        let rounded = font.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size * 0.6) } ?? font
+        let fontSize = size * 0.6
+        let font: UIFont
+        if palette.monospacedNumbers {
+            font = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .black)
+        } else {
+            let base = UIFont.systemFont(ofSize: fontSize, weight: .heavy)
+            font = base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: fontSize) } ?? base
+        }
+        // モダンは数字もネオンのように光らせる(画像に焼き込むので描画は軽いまま)
+        let glowRadius = palette.glow ? size * 0.12 : 0
         numberImages = (1...8).map { n in
-            let text = NSAttributedString(string: "\(n)", attributes: [
-                .font: rounded,
-                .foregroundColor: Self.numberColors[n - 1].resolvedColor(with: traitCollection),
-            ])
-            let renderer = UIGraphicsImageRenderer(size: text.size())
-            return renderer.image { _ in text.draw(at: .zero) }
+            let color = palette.numbers[n - 1]
+            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+            if glowRadius > 0 {
+                let shadow = NSShadow()
+                shadow.shadowColor = color.withAlphaComponent(0.9)
+                shadow.shadowBlurRadius = glowRadius
+                shadow.shadowOffset = .zero
+                attributes[.shadow] = shadow
+            }
+            let text = NSAttributedString(string: "\(n)", attributes: attributes)
+            let textSize = text.size()
+            let canvas = CGSize(width: textSize.width + glowRadius * 4, height: textSize.height + glowRadius * 4)
+            let renderer = UIGraphicsImageRenderer(size: canvas)
+            return renderer.image { _ in text.draw(at: CGPoint(x: glowRadius * 2, y: glowRadius * 2)) }
         }
 
         func symbol(_ name: String, scale: CGFloat, color: UIColor, weight: UIImage.SymbolWeight = .regular) -> UIImage? {
             let config = UIImage.SymbolConfiguration(pointSize: size * scale, weight: weight)
             return UIImage(systemName: name, withConfiguration: config)?
-                .withTintColor(color.resolvedColor(with: traitCollection), renderingMode: .alwaysOriginal)
+                .withTintColor(color, renderingMode: .alwaysOriginal)
         }
-        flagImage = symbol("flag.fill", scale: 0.5, color: .systemOrange)
-        wrongFlagImage = symbol("xmark", scale: 0.55, color: .white, weight: .bold)
-        mineImage = symbol("circle.hexagongrid.fill", scale: 0.55, color: .label)
-        explodedMineImage = symbol("circle.hexagongrid.fill", scale: 0.55, color: .white)
+        flagImage = symbol("flag.fill", scale: 0.5, color: palette.flag)
+        wrongFlagImage = symbol("xmark", scale: 0.55, color: palette.wrongFlag, weight: .bold)
+        mineImage = symbol("circle.hexagongrid.fill", scale: 0.55, color: palette.mine)
+        explodedMineImage = symbol("circle.hexagongrid.fill", scale: 0.55, color: palette.mineOnExploded)
     }
 }
