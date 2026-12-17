@@ -79,6 +79,12 @@ enum Haptics {
         }
     }
 
+    /// 拡大縮小が 100% で止まったとき(振動オフのときは鳴らさない)
+    static func snap() {
+        guard HapticLevel.current != .off else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
     /// クリア/ゲームオーバー
     static func result(won: Bool) {
         let level = HapticLevel.current
