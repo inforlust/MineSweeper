@@ -110,7 +110,7 @@ struct ThemePalette {
         secondaryText: UIColor(hex: 0x4A4B48),
         accent: UIColor(hex: 0x1C3FD4),
         onAccent: .white,
-        counterText: UIColor(hex: 0xFF3D21),
+        counterText: UIColor(hex: 0xFF1A0A),
         counterBackground: UIColor(hex: 0x160606),
         glow: false,
         hiddenCell: UIColor(hex: 0xC7C8C5),

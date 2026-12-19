@@ -230,7 +230,25 @@ private fun Header(vm: GameViewModel, modifier: Modifier = Modifier) {
                 .clickable(role = Role.Button, onClick = vm::newGame)
                 .semantics { contentDescription = "新しいゲーム" },
             contentAlignment = Alignment.Center,
-        ) { Text(face, fontSize = 30.sp) }
+        ) {
+            if (colors.isBeveled) {
+                // レトロ:ドット絵の顔
+                val art = when (vm.status) {
+                    GameStatus.WON -> PixelGlyphs.faceWon
+                    GameStatus.LOST -> PixelGlyphs.faceLost
+                    else -> PixelGlyphs.faceSmile
+                }
+                PixelImage(art, dot = 2.dp) { ch ->
+                    when (ch) {
+                        'Y' -> FaceYellow
+                        'W' -> Color.White
+                        else -> colors.mine
+                    }
+                }
+            } else {
+                Text(face, fontSize = 30.sp)
+            }
+        }
         Spacer(Modifier.weight(1f))
         Counter("⏱", vm.elapsed, "経過時間")
     }

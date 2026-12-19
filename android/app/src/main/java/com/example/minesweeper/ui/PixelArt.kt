@@ -81,23 +81,76 @@ internal object PixelGlyphs {
         "##.....##",
     )
 
+    /** 顔ボタン(#:線、Y:顔、K:サングラス、W:光)。ふつう・クリア・ゲームオーバー */
+    val faceSmile = listOf(
+        ".....#####.....",
+        "...##YYYYY##...",
+        "..#YYYYYYYYY#..",
+        ".#YYYYYYYYYYY#.",
+        ".#YYY#YYY#YYY#.",
+        "#YYYY#YYY#YYYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYY#YYYYY#YYY#",
+        ".#YYY#####YYY#.",
+        ".#YYYYYYYYYYY#.",
+        "..#YYYYYYYYY#..",
+        "...##YYYYY##...",
+        ".....#####.....",
+    )
+    val faceWon = listOf(
+        ".....#####.....",
+        "...##YYYYY##...",
+        "..#YYYYYYYYY#..",
+        ".#YYYYYYYYYYY#.",
+        ".#############.",
+        "#YKKWKYYYKKWKY#",
+        "#YYKKYYYYYKKYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYY#YYYYY#YYY#",
+        ".#YYY#####YYY#.",
+        ".#YYYYYYYYYYY#.",
+        "..#YYYYYYYYY#..",
+        "...##YYYYY##...",
+        ".....#####.....",
+    )
+    val faceLost = listOf(
+        ".....#####.....",
+        "...##YYYYY##...",
+        "..#YYYYYYYYY#..",
+        ".#YYYYYYYYYYY#.",
+        ".#Y#Y#YYY#Y#Y#.",
+        "#YYY#YYYYY#YYY#",
+        "#YY#Y#YYY#Y#YY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYYYY###YYYYY#",
+        ".#YYY#YYY#YYY#.",
+        ".#YYYY###YYYY#.",
+        "..#YYYYYYYYY#..",
+        "...##YYYYY##...",
+        ".....#####.....",
+    )
+
     /**
-     * 電光表示の数字。9×13 ドットの 7 つの棒(a〜g)を、点いている棒だけ明るく塗る。
+     * 電光表示の数字。9×15 ドットの 7 つの棒(a〜g)を、点いている棒だけ明るく塗る。
      * 棒ごとのドットの位置(列, 行)
      */
     val segments: Map<Char, List<Pair<Int, Int>>> = buildMap {
         fun row(r: Int, from: Int, to: Int) = (from..to).map { it to r }
         fun col(c: Int, from: Int, to: Int) = (from..to).map { c to it }
         put('a', row(0, 1, 7) + row(1, 2, 6))
-        put('b', col(8, 1, 5) + col(7, 2, 4))
-        put('c', col(8, 7, 11) + col(7, 8, 10))
-        put('d', row(12, 1, 7) + row(11, 2, 6))
-        put('e', col(0, 7, 11) + col(1, 8, 10))
-        put('f', col(0, 1, 5) + col(1, 2, 4))
-        put('g', row(5, 2, 6) + row(6, 1, 7) + row(7, 2, 6))
+        put('b', col(8, 1, 6) + col(7, 2, 5))
+        put('c', col(8, 8, 13) + col(7, 9, 12))
+        put('d', row(14, 1, 7) + row(13, 2, 6))
+        put('e', col(0, 8, 13) + col(1, 9, 12))
+        put('f', col(0, 1, 6) + col(1, 2, 5))
+        put('g', row(6, 2, 6) + row(7, 1, 7) + row(8, 2, 6))
     }
     const val SEGMENT_COLUMNS = 9
-    const val SEGMENT_ROWS = 13
+    const val SEGMENT_ROWS = 15
 
     val segmentsOn: Map<Char, String> = mapOf(
         '0' to "abcdef", '1' to "bc", '2' to "abged", '3' to "abgcd", '4' to "fgbc",
@@ -303,6 +356,22 @@ internal fun SegmentDisplay(text: String, color: Color, modifier: Modifier = Mod
                 for ((x, y) in dots) {
                     drawRect(c, Offset(x0 + x * d, y * d), Size(d, d))
                 }
+            }
+        }
+    }
+}
+
+/** 顔のドット絵の色 */
+internal val FaceYellow = Color(0xFFF2C21B)
+
+/** ドット絵を 1 枚描く(顔ボタンなど、盤面の外で使う) */
+@Composable
+internal fun PixelImage(art: List<String>, modifier: Modifier = Modifier, dot: Dp = 2.dp, colorOf: (Char) -> Color) {
+    Canvas(modifier.size(dot * art[0].length, dot * art.size)) {
+        val d = dot.toPx()
+        art.forEachIndexed { y, line ->
+            line.forEachIndexed { x, ch ->
+                if (ch != '.') drawRect(colorOf(ch), Offset(x * d, y * d), Size(d, d))
             }
         }
     }
