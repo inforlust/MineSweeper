@@ -1,4 +1,4 @@
-package com.example.minesweeper.ui
+package io.github.inforlust.minesweeper.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
@@ -16,9 +16,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.minesweeper.game.Board
-import com.example.minesweeper.game.CellState
-import com.example.minesweeper.game.GameStatus
+import io.github.inforlust.minesweeper.game.Board
+import io.github.inforlust.minesweeper.game.CellState
+import io.github.inforlust.minesweeper.game.GameStatus
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min

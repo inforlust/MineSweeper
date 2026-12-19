@@ -1,4 +1,4 @@
-package com.example.minesweeper.ui
+package io.github.inforlust.minesweeper.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,11 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.minesweeper.AppSettings
-import com.example.minesweeper.AppTheme
-import com.example.minesweeper.CellSizeOption
-import com.example.minesweeper.HapticLevel
-import com.example.minesweeper.TouchSettings
+import io.github.inforlust.minesweeper.AppSettings
+import io.github.inforlust.minesweeper.AppTheme
+import io.github.inforlust.minesweeper.CellSizeOption
+import io.github.inforlust.minesweeper.HapticLevel
+import io.github.inforlust.minesweeper.TouchSettings
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 

@@ -1,4 +1,4 @@
-package com.example.minesweeper
+package io.github.inforlust.minesweeper
 
 import android.app.Application
 import android.content.Context
@@ -8,12 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.minesweeper.game.Board
-import com.example.minesweeper.game.BoardCode
-import com.example.minesweeper.game.Difficulty
-import com.example.minesweeper.game.GameStatus
-import com.example.minesweeper.game.CellState
-import com.example.minesweeper.game.freshSeed
+import io.github.inforlust.minesweeper.game.Board
+import io.github.inforlust.minesweeper.game.BoardCode
+import io.github.inforlust.minesweeper.game.Difficulty
+import io.github.inforlust.minesweeper.game.GameStatus
+import io.github.inforlust.minesweeper.game.CellState
+import io.github.inforlust.minesweeper.game.freshSeed
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive

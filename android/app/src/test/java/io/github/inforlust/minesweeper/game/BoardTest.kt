@@ -1,4 +1,4 @@
-package com.example.minesweeper.game
+package io.github.inforlust.minesweeper.game
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

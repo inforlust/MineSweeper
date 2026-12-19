@@ -57,3 +57,7 @@ cd android && ./gradlew assembleDebug
 ```bash
 cd android && ./gradlew test
 ```
+
+### Google Play に公開する
+アプリ ID は `io.github.inforlust.minesweeper` です。署名鍵の作り方、公開用ファイル(.aab)の作り方、Play Console での手順は [android/RELEASE.md](android/RELEASE.md) にまとめています。
+ストアの掲載文と画像は `android/store/`、プライバシーポリシーは [docs/privacy-policy.md](docs/privacy-policy.md) にあります。

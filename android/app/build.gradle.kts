@@ -1,25 +1,51 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// リリース用の署名鍵の情報。リポジトリには入れず、android/keystore.properties(.gitignore 済み)
+// または環境変数から読む。どちらも無いときは署名なしのリリースを作る
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+fun signingValue(key: String, env: String): String? =
+    keystoreProperties.getProperty(key) ?: System.getenv(env)
+val releaseStoreFile = signingValue("storeFile", "MINESWEEPER_STORE_FILE")
+
 android {
-    namespace = "com.example.minesweeper"
+    namespace = "io.github.inforlust.minesweeper"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.minesweeper"
+        applicationId = "io.github.inforlust.minesweeper"
         minSdk = 26
         targetSdk = 35
+        // Google Play に出すたびに versionCode を 1 つ以上増やす
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = signingValue("storePassword", "MINESWEEPER_STORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "MINESWEEPER_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "MINESWEEPER_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            if (releaseStoreFile != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
