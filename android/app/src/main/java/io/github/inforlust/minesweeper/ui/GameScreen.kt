@@ -1,4 +1,4 @@
-package com.example.minesweeper.ui
+package io.github.inforlust.minesweeper.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -57,10 +57,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.minesweeper.GameViewModel
-import com.example.minesweeper.game.BoardCode
-import com.example.minesweeper.game.Difficulty
-import com.example.minesweeper.game.GameStatus
+import io.github.inforlust.minesweeper.GameViewModel
+import io.github.inforlust.minesweeper.game.BoardCode
+import io.github.inforlust.minesweeper.game.Difficulty
+import io.github.inforlust.minesweeper.game.GameStatus
 
 /** ネオンの光(モダンのときだけ)。文字に光る影を付ける */
 internal fun neonStyle(c: GameColors, color: Color, blur: Float = 16f): TextStyle =

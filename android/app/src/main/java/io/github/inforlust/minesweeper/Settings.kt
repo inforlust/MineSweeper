@@ -1,4 +1,4 @@
-package com.example.minesweeper
+package io.github.inforlust.minesweeper
 
 import android.content.Context
 import android.content.SharedPreferences

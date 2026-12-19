@@ -1,4 +1,4 @@
-package com.example.minesweeper.ui
+package io.github.inforlust.minesweeper.ui
 
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.DecayAnimationSpec
@@ -49,9 +49,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Velocity
-import com.example.minesweeper.game.Board
-import com.example.minesweeper.game.CellState
-import com.example.minesweeper.game.GameStatus
+import io.github.inforlust.minesweeper.game.Board
+import io.github.inforlust.minesweeper.game.CellState
+import io.github.inforlust.minesweeper.game.GameStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch

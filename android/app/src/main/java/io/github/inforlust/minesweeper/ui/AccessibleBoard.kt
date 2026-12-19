@@ -1,4 +1,4 @@
-package com.example.minesweeper.ui
+package io.github.inforlust.minesweeper.ui
 
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.Canvas
@@ -36,9 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.minesweeper.game.Board
-import com.example.minesweeper.game.CellState
-import com.example.minesweeper.game.GameStatus
+import io.github.inforlust.minesweeper.game.Board
+import io.github.inforlust.minesweeper.game.CellState
+import io.github.inforlust.minesweeper.game.GameStatus
 
 /** TalkBack(画面読み上げ)がオンかどうか。切り替えにも追従する */
 @Composable

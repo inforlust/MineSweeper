@@ -10,3 +10,8 @@ android/app/build/
 android/local.properties
 .idea/
 *.iml
+
+# リリース用の署名鍵(絶対にコミットしない)
+android/keystore.properties
+*.jks
+*.keystore
