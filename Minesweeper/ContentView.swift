@@ -118,8 +118,7 @@ struct HeaderView: View {
             Counter(systemImage: "flag.fill", value: game.board.remainingMines, palette: palette)
             Spacer()
             Button(action: game.newGame) {
-                Text(face)
-                    .font(.system(size: 34))
+                faceView
                     .frame(width: 56, height: 56)
                     .themedPanel(palette, circle: true)
             }
@@ -127,6 +126,28 @@ struct HeaderView: View {
             .accessibilityLabel("新しいゲーム")
             Spacer()
             Counter(systemImage: "timer", value: game.elapsed, palette: palette)
+        }
+    }
+
+    @ViewBuilder private var faceView: some View {
+        if palette.isBeveled {
+            // レトロ:ドット絵の顔
+            let art: [String] = switch game.status {
+            case .won: PixelArt.faceWon
+            case .lost: PixelArt.faceLost
+            default: PixelArt.faceSmile
+            }
+            let ink = palette.mine
+            Image(uiImage: PixelArt.image(art, dot: 2, scale: UIScreen.main.scale) { ch in
+                switch ch {
+                case "Y": PixelArt.faceYellow
+                case "W": .white
+                default: ink
+                }
+            })
+            .interpolation(.none)
+        } else {
+            Text(face).font(.system(size: 34))
         }
     }
 
@@ -139,7 +160,7 @@ struct HeaderView: View {
     }
 }
 
-/// 電光表示風のカウンター(モダンは緑に光り、レトロは琥珀色)
+/// 電光表示風のカウンター(モダンは緑に光り、レトロはドットで組んだ赤い電光表示)
 struct Counter: View {
     let systemImage: String
     let value: Int

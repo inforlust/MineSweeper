@@ -56,6 +56,62 @@ enum PixelArt {
         "##.....##",
     ]
 
+    /// 顔ボタン(#:線、Y:顔、K:サングラス、W:光)。ふつう・クリア・ゲームオーバー
+    static let faceSmile = [
+        ".....#####.....",
+        "...##YYYYY##...",
+        "..#YYYYYYYYY#..",
+        ".#YYYYYYYYYYY#.",
+        ".#YYY#YYY#YYY#.",
+        "#YYYY#YYY#YYYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYY#YYYYY#YYY#",
+        ".#YYY#####YYY#.",
+        ".#YYYYYYYYYYY#.",
+        "..#YYYYYYYYY#..",
+        "...##YYYYY##...",
+        ".....#####.....",
+    ]
+    static let faceWon = [
+        ".....#####.....",
+        "...##YYYYY##...",
+        "..#YYYYYYYYY#..",
+        ".#YYYYYYYYYYY#.",
+        ".#############.",
+        "#YKKWKYYYKKWKY#",
+        "#YYKKYYYYYKKYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYY#YYYYY#YYY#",
+        ".#YYY#####YYY#.",
+        ".#YYYYYYYYYYY#.",
+        "..#YYYYYYYYY#..",
+        "...##YYYYY##...",
+        ".....#####.....",
+    ]
+    static let faceLost = [
+        ".....#####.....",
+        "...##YYYYY##...",
+        "..#YYYYYYYYY#..",
+        ".#YYYYYYYYYYY#.",
+        ".#Y#Y#YYY#Y#Y#.",
+        "#YYY#YYYYY#YYY#",
+        "#YY#Y#YYY#Y#YY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYYYYYYYYYYYY#",
+        "#YYYYY###YYYYY#",
+        ".#YYY#YYY#YYY#.",
+        ".#YYYY###YYYY#.",
+        "..#YYYYYYYYY#..",
+        "...##YYYYY##...",
+        ".....#####.....",
+    ]
+
+    /// 顔のドット絵の色
+    static let faceYellow = UIColor(hex: 0xF2C21B)
+
     /// 1 マス = 14 ドット、立体の縁 = 2 ドット
     static let cellDots: CGFloat = 14
     static let bevelDots = 2
@@ -108,22 +164,22 @@ enum PixelArt {
 
     // MARK: 電光表示
 
-    /// 9×13 ドットの 7 つの棒(a〜g)。棒ごとのドットの位置(列, 行)
+    /// 9×15 ドットの 7 つの棒(a〜g)。棒ごとのドットの位置(列, 行)
     static let segments: [(Character, [(Int, Int)])] = {
         func row(_ r: Int, _ from: Int, _ to: Int) -> [(Int, Int)] { (from...to).map { ($0, r) } }
         func col(_ c: Int, _ from: Int, _ to: Int) -> [(Int, Int)] { (from...to).map { (c, $0) } }
         return [
             ("a", row(0, 1, 7) + row(1, 2, 6)),
-            ("b", col(8, 1, 5) + col(7, 2, 4)),
-            ("c", col(8, 7, 11) + col(7, 8, 10)),
-            ("d", row(12, 1, 7) + row(11, 2, 6)),
-            ("e", col(0, 7, 11) + col(1, 8, 10)),
-            ("f", col(0, 1, 5) + col(1, 2, 4)),
-            ("g", row(5, 2, 6) + row(6, 1, 7) + row(7, 2, 6)),
+            ("b", col(8, 1, 6) + col(7, 2, 5)),
+            ("c", col(8, 8, 13) + col(7, 9, 12)),
+            ("d", row(14, 1, 7) + row(13, 2, 6)),
+            ("e", col(0, 8, 13) + col(1, 9, 12)),
+            ("f", col(0, 1, 6) + col(1, 2, 5)),
+            ("g", row(6, 2, 6) + row(7, 1, 7) + row(8, 2, 6)),
         ]
     }()
     static let segmentColumns = 9
-    static let segmentRows = 13
+    static let segmentRows = 15
     static let segmentsOn: [Character: String] = [
         "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc",
         "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g",
