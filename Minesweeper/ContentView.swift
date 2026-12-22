@@ -43,8 +43,7 @@ struct ContentView: View {
                     codeInput = ""
                     showCodeInput = true
                 } label: {
-                    Image(systemName: "number.square")
-                        .font(.title3)
+                    ScrollIcon(palette: palette)
                         .neonGlow(palette, color: palette.accent, radius: 4)
                 }
                 .accessibilityLabel("盤面コードを入力")

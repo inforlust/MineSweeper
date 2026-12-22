@@ -93,13 +93,7 @@ fun GameScreen(vm: GameViewModel) {
                         onClick = { showCodeInput = true },
                         modifier = Modifier.semantics { contentDescription = "盤面コードを入力" },
                     ) {
-                        Text(
-                            "#",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.accent,
-                            style = neonStyle(colors, colors.accent),
-                        )
+                        ScrollIcon(colors)
                     }
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Filled.Settings, contentDescription = "設定", tint = colors.accent)
