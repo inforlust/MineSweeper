@@ -55,14 +55,19 @@ jobs:
           mkdir -p screenshots
           for theme in 0:modern 1:retro; do
             xcrun simctl spawn "$udid" defaults write "$BUNDLE_ID" appTheme -int "${theme%%:*}"
-            xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID"
-            sleep 15
-            # 起動直後に落ちていないか確かめる
-            if ! xcrun simctl spawn "$udid" launchctl list | grep -q "$BUNDLE_ID"; then
-              echo "::error::アプリが起動後に終了しました(${theme#*:})"
+            # 「バンドル ID: プロセス番号」と表示される
+            pid=$(xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" | awk '{print $NF}')
+            sleep 20
+            xcrun simctl io "$udid" screenshot "screenshots/${theme#*:}.png"
+            # 起動後に落ちていないか確かめる。落ちていたらクラッシュ記録の要点を出す
+            if ! kill -0 "$pid"; then
+              sleep 10
+              mkdir -p crashes
+              cp ~/Library/Logs/DiagnosticReports/Minesweeper* crashes/ || true
+              detail=$(cat crashes/* 2>/dev/null | grep -E '"(type|signal|symbol|sourceFile|indicator)"' | head -25 | tr -s ' \n' ' ' || true)
+              echo "::error::アプリが起動後に終了しました(${theme#*:}): $detail"
               exit 1
             fi
-            xcrun simctl io "$udid" screenshot "screenshots/${theme#*:}.png"
           done
 
       - uses: actions/upload-artifact@v7
@@ -71,5 +76,6 @@ jobs:
           name: ios-build
           path: |
             screenshots/
+            crashes/
             build.log
           if-no-files-found: warn
