@@ -7,6 +7,8 @@ final class GameModel: ObservableObject {
     @Published private(set) var elapsed = 0
     @Published private(set) var isNewRecord = false
     @Published var flagMode = false
+    /// 終わったあと、結果の枠を出しているか(false の間は枠を閉じて盤面を眺められる)
+    @Published var showsResult = true
     /// 盤面コードから再現したゲームか(配置が分かっているので、ベスト記録には数えない)
     @Published private(set) var isReplay = false
     @Published var difficulty: Difficulty {
@@ -26,6 +28,7 @@ final class GameModel: ObservableObject {
     }
 
     var status: GameStatus { board.status }
+    var isFinished: Bool { status == .won || status == .lost }
 
     func bestTime(for difficulty: Difficulty) -> Int? {
         let value = UserDefaults.standard.integer(forKey: "best_\(difficulty.rawValue)")
@@ -42,6 +45,7 @@ final class GameModel: ObservableObject {
         isNewRecord = false
         isReplay = false
         flagMode = false
+        showsResult = true
         board = Board(rows: difficulty.rows, columns: difficulty.columns, mines: difficulty.mines, seed: seed)
     }
 

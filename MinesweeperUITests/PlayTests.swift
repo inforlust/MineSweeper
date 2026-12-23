@@ -67,6 +67,13 @@ final class PlayTests: XCTestCase {
         press(app.alerts.buttons["再現する"])
     }
 
+    private func viewBoard(title: String, shotName: String) {
+        press(app.buttons["盤面を見る"])
+        XCTAssertTrue(app.staticTexts[title].waitForNonExistence(timeout: 15), "結果の枠が消えない")
+        expect(app.buttons["結果を表示"], "結果に戻るボタンがない")
+        shot(shotName)
+    }
+
     // MARK: テスト
 
     func testModernPlay() { play(theme: "モダン", name: "modern") }
@@ -105,8 +112,11 @@ final class PlayTests: XCTestCase {
         sleep(1)
         shot("\(name)-4-gameover")
 
+        // 結果の枠を閉じて盤面を眺めている間も、そのまま次のゲームを始められる
+        viewBoard(title: "ゲームオーバー", shotName: "\(name)-7-view")
         press(app.buttons["もう一度"])
         expect(cell("未開封", 5, 5), "新しいゲームが始まらない")
+        expect(app.buttons["👆 開く"], "操作パネルが元に戻らない")
     }
 
     func testWin() {
@@ -127,6 +137,13 @@ final class PlayTests: XCTestCase {
         expect(app.staticTexts["クリア!"], "クリアにならない")
         sleep(1)
         shot("retro-5-win")
+
+        // 結果の枠を閉じて盤面を眺め、また結果に戻る
+        viewBoard(title: "クリア!", shotName: "retro-6-view")
+        press(app.buttons["結果を表示"])
+        expect(app.staticTexts["クリア!"], "結果に戻らない")
+        press(app.buttons["もう一度"])
+        expect(cell("未開封", 5, 5), "新しいゲームが始まらない")
     }
 
     func testInvalidCodeDifficultyAndPinch() {

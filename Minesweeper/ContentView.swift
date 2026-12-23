@@ -77,11 +77,12 @@ struct ContentView: View {
         .tint(Color(palette.accent))
         .preferredColorScheme(palette.colorScheme)
         .overlay {
-            if game.status == .won || game.status == .lost {
+            if game.isFinished && game.showsResult {
                 ResultBanner(game: game, palette: palette)
             }
         }
         .animation(.easeOut(duration: 0.25), value: game.status)
+        .animation(.easeOut(duration: 0.25), value: game.showsResult)
         .alert("盤面コードを入力", isPresented: $showCodeInput) {
             TextField("S-1A2B-3C4D-5E6F-7081-5.12", text: $codeInput)
                 .textInputAutocapitalization(.characters)
@@ -204,16 +205,55 @@ struct ControlsView: View {
     @ObservedObject var game: GameModel
     let palette: ThemePalette
 
+    private var isViewing: Bool { game.isFinished && !game.showsResult }
+
+    private var hint: String {
+        if isViewing { return "二本指で拡大・縮小 / 一本指で移動" }
+        return game.flagMode ? "タップで旗 / 長押しで開く" : "タップで開く / 長押しで旗"
+    }
+
     var body: some View {
         VStack(spacing: 8) {
-            ThemedSegments(palette: palette,
-                           options: [(false, "👆 開く"), (true, "🚩 旗を立てる")],
-                           selection: $game.flagMode)
+            if isViewing {
+                // 結果の枠を閉じて盤面を眺めている間。盤面が動かないよう、高さは切り替えボタンと同じにする
+                HStack(spacing: 8) {
+                    PanelButton(label: "結果を表示", palette: palette, wide: true) { game.showsResult = true }
+                    PanelButton(label: "もう一度", palette: palette, prominent: true, wide: true, action: game.newGame)
+                }
+            } else {
+                ThemedSegments(palette: palette,
+                               options: [(false, "👆 開く"), (true, "🚩 旗を立てる")],
+                               selection: $game.flagMode)
+            }
 
-            Text(game.flagMode ? "タップで旗 / 長押しで開く" : "タップで開く / 長押しで旗")
+            Text(hint)
                 .font(.footnote)
                 .foregroundStyle(Color(palette.secondaryText))
         }
+    }
+}
+
+/// テーマに合わせた押しボタン。prominent は目立たせる側
+struct PanelButton: View {
+    let label: String
+    let palette: ThemePalette
+    var prominent = false
+    /// 横幅いっぱいに広げる(操作パネル用)
+    var wide = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(wide ? .subheadline.weight(.semibold) : .headline)
+                .foregroundStyle(Color(prominent ? palette.onAccent : palette.text))
+                .frame(maxWidth: wide ? .infinity : nil)
+                .padding(.horizontal, wide ? 0 : 18)
+                .padding(.vertical, wide ? 11 : 10)
+                .themedPanel(palette, fill: prominent ? palette.accent : nil, cornerRadius: wide ? 10 : 12)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -261,15 +301,10 @@ struct ResultBanner: View {
                     .accessibilityLabel(copied ? "コピーしました" : "盤面コードをコピー")
                 }
             }
-            Button(action: game.newGame) {
-                Text("もう一度")
-                    .font(.headline)
-                    .foregroundStyle(Color(palette.onAccent))
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .themedPanel(palette, fill: palette.accent, cornerRadius: 12)
+            HStack(spacing: 10) {
+                PanelButton(label: "盤面を見る", palette: palette) { game.showsResult = false }
+                PanelButton(label: "もう一度", palette: palette, prominent: true, action: game.newGame)
             }
-            .buttonStyle(.plain)
             .padding(.top, 4)
         }
         .foregroundStyle(Color(palette.text))

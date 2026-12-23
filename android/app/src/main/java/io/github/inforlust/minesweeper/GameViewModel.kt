@@ -45,6 +45,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var isReplay by mutableStateOf(false)
         private set
     var flagMode by mutableStateOf(false)
+    /** 終わったあと、結果の枠を出しているか(false の間は枠を閉じて盤面を眺められる) */
+    var showsResult by mutableStateOf(true)
 
     private var timerJob: Job? = null
 
@@ -53,6 +55,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             boardVersion // 変化を追うために読む
             return board.status
         }
+
+    val isFinished: Boolean
+        get() = status == GameStatus.WON || status == GameStatus.LOST
 
     val remainingMines: Int
         get() {
@@ -85,6 +90,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         isNewRecord = false
         isReplay = false
         flagMode = false
+        showsResult = true
         board = Board(difficulty.rows, difficulty.columns, difficulty.mines, seed)
         boardVersion++
     }
