@@ -139,14 +139,16 @@ final class PlayTests: XCTestCase {
         let first = cell("未開封", 5, 5)
         expect(first, "盤面がない")
         let original = first.frame.width
-        app.pinch(withScale: 2, velocity: 2)
+        // 指が盤面の外から始まらないよう、画面全体ではなく盤面の上でつまむ
+        let board = app.scrollViews.firstMatch.exists ? app.scrollViews.firstMatch : first
+        board.pinch(withScale: 2, velocity: 2)
         sleep(1)
         let enlarged = first.frame.width
         XCTAssertGreaterThan(enlarged, original * 1.2, "拡大されない")
         shot("modern-5-zoomed")
-        app.pinch(withScale: 0.4, velocity: -2)
+        board.pinch(withScale: 0.4, velocity: -2)
         sleep(1)
-        XCTAssertLessThan(first.frame.width, enlarged * 0.9, "縮小されない")
+        XCTAssertLessThan(first.frame.width, enlarged * 0.9, "縮小されない(つまんだ範囲: \(board.frame))")
 
         // 難易度を変える
         press(app.buttons["難易度: Very Easy"])
