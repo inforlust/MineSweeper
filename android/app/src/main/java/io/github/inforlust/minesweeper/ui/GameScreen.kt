@@ -73,7 +73,6 @@ fun GameScreen(vm: GameViewModel) {
     var showCodeInput by remember { mutableStateOf(false) }
     var codeError by remember { mutableStateOf(false) }
     val talkBack = rememberTalkBackEnabled()
-    val status = vm.status
 
     Box(Modifier.fillMaxSize()) {
         ThemedBackground()
@@ -129,7 +128,7 @@ fun GameScreen(vm: GameViewModel) {
             }
 
             AnimatedVisibility(
-                visible = status == GameStatus.WON || status == GameStatus.LOST,
+                visible = vm.isFinished && vm.showsResult,
                 modifier = Modifier.align(Alignment.Center),
                 enter = scaleIn(initialScale = 0.8f) + fadeIn(),
                 exit = scaleOut(targetScale = 0.8f) + fadeOut(),
@@ -210,7 +209,7 @@ private fun DifficultyMenu(selected: Difficulty, onSelect: (Difficulty) -> Unit)
 private fun Header(vm: GameViewModel, modifier: Modifier = Modifier) {
     val colors = LocalGameColors.current
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Counter("🚩", vm.remainingMines, "残りの地雷")
+        Counter({ Text("🚩", fontSize = 17.sp) }, vm.remainingMines, "残りの地雷")
         Spacer(Modifier.weight(1f))
         val face = when (vm.status) {
             GameStatus.WON -> "😎"
@@ -244,13 +243,13 @@ private fun Header(vm: GameViewModel, modifier: Modifier = Modifier) {
             }
         }
         Spacer(Modifier.weight(1f))
-        Counter("⏱", vm.elapsed, "経過時間")
+        Counter({ TimerIcon(colors) }, vm.elapsed, "経過時間")
     }
 }
 
 /** 電光表示風のカウンター(モダンは緑に光り、レトロは琥珀色) */
 @Composable
-private fun Counter(symbol: String, value: Int, description: String) {
+private fun Counter(symbol: @Composable () -> Unit, value: Int, description: String) {
     val colors = LocalGameColors.current
     if (colors.isBeveled) {
         // レトロ:ドットで組んだ電光表示(消えている棒もうっすら見える)
@@ -272,7 +271,7 @@ private fun Counter(symbol: String, value: Int, description: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(symbol, fontSize = 17.sp)
+        symbol()
         Text(
             "%03d".format(value.coerceIn(-999, 99_999)),
             fontFamily = FontFamily.Monospace,
@@ -290,13 +289,26 @@ private fun Counter(symbol: String, value: Int, description: String) {
 private fun Controls(vm: GameViewModel, modifier: Modifier = Modifier) {
     val colors = LocalGameColors.current
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThemedSegments(
-            options = listOf(false to "👆 開く", true to "🚩 旗を立てる"),
-            selected = vm.flagMode,
-            onSelect = { vm.flagMode = it },
-        )
+        val viewing = vm.isFinished && !vm.showsResult
+        if (viewing) {
+            // 結果の枠を閉じて盤面を眺めている間。盤面が動かないよう、高さは切り替えボタンと同じにする
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PanelButton("結果を表示", Modifier.weight(1f), wide = true) { vm.showsResult = true }
+                PanelButton("もう一度", Modifier.weight(1f), prominent = true, wide = true, onClick = vm::newGame)
+            }
+        } else {
+            ThemedSegments(
+                options = listOf(false to "👆 開く", true to "🚩 旗を立てる"),
+                selected = vm.flagMode,
+                onSelect = { vm.flagMode = it },
+            )
+        }
         Text(
-            if (vm.flagMode) "タップで旗 / 長押しで開く" else "タップで開く / 長押しで旗",
+            when {
+                viewing -> "二本指で拡大・縮小 / 一本指で移動"
+                vm.flagMode -> "タップで旗 / 長押しで開く"
+                else -> "タップで開く / 長押しで旗"
+            },
             fontSize = 13.sp,
             color = colors.secondaryText,
         )
@@ -349,6 +361,33 @@ internal fun <T> ThemedSegments(options: List<Pair<T, String>>, selected: T, onS
     }
 }
 
+/** テーマに合わせた押しボタン。prominent は目立たせる側、wide は操作パネル用の横長 */
+@Composable
+private fun PanelButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    prominent: Boolean = false,
+    wide: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val colors = LocalGameColors.current
+    Box(
+        modifier
+            .themedPanel(colors, fill = if (prominent) colors.accent else colors.surface, cornerRadius = if (wide) 10.dp else 12.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = if (wide) 0.dp else 18.dp, vertical = if (wide) 11.dp else 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (prominent) colors.onAccent else colors.text,
+            fontWeight = if (wide) FontWeight.SemiBold else FontWeight.Bold,
+            fontSize = if (wide) 15.sp else 16.sp,
+            style = TextStyle.Default, // 行の高さを切り替えボタンの文字とそろえる
+        )
+    }
+}
+
 // MARK: 結果表示
 
 @Composable
@@ -397,14 +436,9 @@ private fun ResultBanner(vm: GameViewModel) {
                 }) { Text(if (copied) "✓ コピー済み" else "コピー", color = colors.accent) }
             }
         }
-        Box(
-            Modifier
-                .padding(top = 4.dp)
-                .themedPanel(colors, fill = colors.accent, cornerRadius = 12.dp)
-                .clickable(role = Role.Button, onClick = vm::newGame)
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-        ) {
-            Text("もう一度", color = colors.onAccent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PanelButton("盤面を見る") { vm.showsResult = false }
+            PanelButton("もう一度", prominent = true, onClick = vm::newGame)
         }
     }
 }

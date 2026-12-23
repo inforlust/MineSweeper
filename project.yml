@@ -19,3 +19,16 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
+    scheme:
+      testTargets: [MinesweeperUITests]
+  MinesweeperUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [MinesweeperUITests]
+    dependencies:
+      - target: Minesweeper
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.minesweeper.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"

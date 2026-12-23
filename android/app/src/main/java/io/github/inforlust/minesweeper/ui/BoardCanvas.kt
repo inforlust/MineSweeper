@@ -106,7 +106,8 @@ class BoardViewport(
             return max(max(fit, minCellPx), floorPx)
         }
 
-    val cell: Float get() = baseCell * zoom
+    /** 描くマスの大きさ。レトロ(すき間なし)は画素の整数倍にして、どのマスの縁も同じ太さにする */
+    val cell: Float get() = (baseCell * zoom).let { if (spacing == 0f) max(floor(it), 1f) else it }
     val pitch: Float get() = cell + spacing
     private val contentWidth: Float get() = columns * pitch - spacing + padding * 2
     private val contentHeight: Float get() = rows * pitch - spacing + padding * 2
