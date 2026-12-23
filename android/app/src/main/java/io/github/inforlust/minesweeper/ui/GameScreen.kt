@@ -383,6 +383,7 @@ private fun PanelButton(
             color = if (prominent) colors.onAccent else colors.text,
             fontWeight = if (wide) FontWeight.SemiBold else FontWeight.Bold,
             fontSize = if (wide) 15.sp else 16.sp,
+            style = TextStyle.Default, // 行の高さを切り替えボタンの文字とそろえる
         )
     }
 }
