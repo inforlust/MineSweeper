@@ -109,6 +109,26 @@ enum PixelArt {
         ".....#####.....",
     ]
 
+    /// 盤面コードの巻物(#:線、P:紙、I:書かれた文字、S:きらめき)
+    static let scroll = [
+        ".#########.....",
+        "#PPPPPPPPP#....",
+        ".#########..S..",
+        ".#PPPPPPP#..S..",
+        ".#PIIIIIP#.SSS.",
+        ".#PPPPPPP#SSSSS",
+        ".#PIIIIPP#.SSS.",
+        ".#PPPPPPP#..S..",
+        ".#PIIIIIP#..S..",
+        ".#PPPPPPP#.....",
+        ".#########.....",
+        "#PPPPPPPPP#....",
+        ".#########.....",
+    ]
+
+    /// 巻物の紙の色
+    static let parchment = UIColor(hex: 0xF3E3B3)
+
     /// 顔のドット絵の色
     static let faceYellow = UIColor(hex: 0xF2C21B)
 
@@ -212,5 +232,61 @@ struct SegmentDisplay: View {
             }
         }
         .frame(width: CGFloat(columns) * dot, height: CGFloat(PixelArt.segmentRows) * dot)
+    }
+}
+
+// MARK: - 盤面コードのアイコン
+
+/// 盤面コード(唱えると同じ盤面がよみがえる呪文)のアイコン。文字の書かれた巻物と、きらめき。
+/// モダンは光る線画、レトロはドット絵。Android 版(ScrollIcon.kt)と同じ形
+struct ScrollIcon: View {
+    let palette: ThemePalette
+
+    var body: some View {
+        if palette.isBeveled {
+            Image(uiImage: PixelArt.image(PixelArt.scroll, dot: 2, scale: UIScreen.main.scale) { ch in
+                switch ch {
+                case "P": return PixelArt.parchment
+                case "S": return palette.accent
+                default: return palette.mine
+                }
+            })
+            .interpolation(.none)
+        } else {
+            ZStack {
+                ScrollLines().stroke(style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
+                Sparkle().fill()
+            }
+            .foregroundStyle(Color(palette.accent))
+            .frame(width: 26, height: 26)
+        }
+    }
+
+    /// 巻物の線(24×24 の座標)
+    private struct ScrollLines: Shape {
+        func path(in rect: CGRect) -> Path {
+            var p = Path()
+            p.addRoundedRect(in: CGRect(x: 2, y: 2.5, width: 15, height: 4), cornerSize: CGSize(width: 2, height: 2))
+            p.addRoundedRect(in: CGRect(x: 2, y: 17.5, width: 15, height: 4), cornerSize: CGSize(width: 2, height: 2))
+            p.move(to: CGPoint(x: 4, y: 6.5)); p.addLine(to: CGPoint(x: 4, y: 17.5))
+            p.move(to: CGPoint(x: 15, y: 6.5)); p.addLine(to: CGPoint(x: 15, y: 17.5))
+            p.move(to: CGPoint(x: 7, y: 10.2)); p.addLine(to: CGPoint(x: 12, y: 10.2))
+            p.move(to: CGPoint(x: 7, y: 13.8)); p.addLine(to: CGPoint(x: 10.5, y: 13.8))
+            return p.applying(CGAffineTransform(scaleX: rect.width / 24, y: rect.height / 24))
+        }
+    }
+
+    /// きらめき(24×24 の座標)
+    private struct Sparkle: Shape {
+        func path(in rect: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: 19.5, y: 7.5))
+            p.addQuadCurve(to: CGPoint(x: 23.5, y: 12), control: CGPoint(x: 19.9, y: 11.6))
+            p.addQuadCurve(to: CGPoint(x: 19.5, y: 16.5), control: CGPoint(x: 19.9, y: 12.4))
+            p.addQuadCurve(to: CGPoint(x: 15.5, y: 12), control: CGPoint(x: 19.1, y: 12.4))
+            p.addQuadCurve(to: CGPoint(x: 19.5, y: 7.5), control: CGPoint(x: 19.1, y: 11.6))
+            p.closeSubpath()
+            return p.applying(CGAffineTransform(scaleX: rect.width / 24, y: rect.height / 24))
+        }
     }
 }
