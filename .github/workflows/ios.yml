@@ -1,10 +1,10 @@
-# iPhone 版を GitHub の Mac でビルドし、シミュレーターで起動して画面を撮る。
+# iPhone 版を GitHub の Mac でビルドし、シミュレーターで実際に操作して画面を撮る。
 # 結果と画像は、リポジトリの「Actions」タブの各実行ページから見られる
 name: iOS
 
 on:
   push:
-    paths: ["Minesweeper/**", "project.yml", ".github/workflows/ios.yml"]
+    paths: ["Minesweeper/**", "MinesweeperUITests/**", "project.yml", ".github/workflows/ios.yml", ".github/scripts/**"]
   workflow_dispatch:
 
 permissions:
@@ -18,9 +18,7 @@ jobs:
   build:
     # macos-latest(Apple Silicon)は混雑で割り当てられないことがあったため、Intel の Mac を使う
     runs-on: macos-15-intel
-    timeout-minutes: 30
-    env:
-      BUNDLE_ID: com.example.minesweeper
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -34,11 +32,11 @@ jobs:
         run: |
           set -o pipefail
           status=0
-          xcodebuild build \
+          xcodebuild build-for-testing \
             -project Minesweeper.xcodeproj -scheme Minesweeper \
             -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- \
             > build.log 2>&1 || status=$?
           # エラーと警告を、実行ページに注釈として出す
           grep -E '^/.*: (error|warning): ' build.log | sort -u | head -40 \
@@ -46,29 +44,28 @@ jobs:
           tail -30 build.log
           exit $status
 
-      - name: シミュレーターで起動して画面を撮る
+      - name: シミュレーターで操作して確かめる
         run: |
-          set -euo pipefail
           udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
           xcrun simctl bootstatus "$udid" -b
-          xcrun simctl install "$udid" DerivedData/Build/Products/Debug-iphonesimulator/Minesweeper.app
-          mkdir -p screenshots
-          for theme in 0:modern 1:retro; do
-            xcrun simctl spawn "$udid" defaults write "$BUNDLE_ID" appTheme -int "${theme%%:*}"
-            # 「バンドル ID: プロセス番号」と表示される
-            pid=$(xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" | awk '{print $NF}')
-            sleep 20
-            xcrun simctl io "$udid" screenshot "screenshots/${theme#*:}.png"
-            # 起動後に落ちていないか確かめる。落ちていたらクラッシュ記録の要点を出す
-            if ! kill -0 "$pid"; then
-              sleep 10
-              mkdir -p crashes
-              cp ~/Library/Logs/DiagnosticReports/Minesweeper* crashes/ || true
-              detail=$(cat crashes/* 2>/dev/null | grep -E '"(type|signal|symbol|sourceFile|indicator)"' | head -25 | tr -s ' \n' ' ' || true)
-              echo "::error::アプリが起動後に終了しました(${theme#*:}): $detail"
-              exit 1
-            fi
-          done
+          status=0
+          xcodebuild test-without-building \
+            -project Minesweeper.xcodeproj -scheme Minesweeper \
+            -destination "id=$udid" -derivedDataPath DerivedData \
+            -parallel-testing-enabled NO -resultBundlePath result.xcresult \
+            > test.log 2>&1 || status=$?
+          grep -E "^Test Case .*(passed|failed)" test.log | sed 's/^/::notice::/' || true
+          grep -E '^/.*: error: ' test.log | sort -u | head -20 \
+            | sed -E "s#^$GITHUB_WORKSPACE/([^:]+):([0-9]+): error: (.*)#::error file=\1,line=\2::\3#" || true
+          tail -40 test.log
+          exit $status
+
+      - name: 撮った画面をまとめる
+        if: ${{ !cancelled() && hashFiles('test.log') != '' }}
+        run: |
+          xcrun xcresulttool export attachments --path result.xcresult --output-path attachments
+          python3 -m venv venv && venv/bin/pip install -q pillow
+          venv/bin/python .github/scripts/contact_sheet.py attachments screenshots
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -76,6 +73,6 @@ jobs:
           name: ios-build
           path: |
             screenshots/
-            crashes/
             build.log
+            test.log
           if-no-files-found: warn

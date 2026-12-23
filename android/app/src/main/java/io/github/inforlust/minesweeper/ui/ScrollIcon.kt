@@ -64,3 +64,22 @@ internal fun ScrollIcon(c: GameColors, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** モダンのカウンターに付けるストップウォッチ(絵文字は暗い背景で見えない機種があるため、光る線で描く) */
+@Composable
+internal fun TimerIcon(c: GameColors, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        // 24×24 の座標で描く
+        scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+            val path = Path().apply {
+                addOval(Rect(4f, 5.5f, 20f, 21.5f))
+                moveTo(9.5f, 2.5f); lineTo(14.5f, 2.5f)
+                moveTo(12f, 2.5f); lineTo(12f, 5.5f)
+                moveTo(12f, 13.5f); lineTo(12f, 9f)
+                moveTo(18.5f, 5.5f); lineTo(20f, 7f)
+            }
+            if (c.glow) drawPath(path, c.counterText.copy(alpha = 0.2f), style = Stroke(5f, cap = StrokeCap.Round))
+            drawPath(path, c.counterText, style = Stroke(2f, cap = StrokeCap.Round))
+        }
+    }
+}

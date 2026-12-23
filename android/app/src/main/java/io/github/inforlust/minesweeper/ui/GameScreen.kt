@@ -210,7 +210,7 @@ private fun DifficultyMenu(selected: Difficulty, onSelect: (Difficulty) -> Unit)
 private fun Header(vm: GameViewModel, modifier: Modifier = Modifier) {
     val colors = LocalGameColors.current
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Counter("🚩", vm.remainingMines, "残りの地雷")
+        Counter({ Text("🚩", fontSize = 17.sp) }, vm.remainingMines, "残りの地雷")
         Spacer(Modifier.weight(1f))
         val face = when (vm.status) {
             GameStatus.WON -> "😎"
@@ -244,13 +244,13 @@ private fun Header(vm: GameViewModel, modifier: Modifier = Modifier) {
             }
         }
         Spacer(Modifier.weight(1f))
-        Counter("⏱", vm.elapsed, "経過時間")
+        Counter({ TimerIcon(colors) }, vm.elapsed, "経過時間")
     }
 }
 
 /** 電光表示風のカウンター(モダンは緑に光り、レトロは琥珀色) */
 @Composable
-private fun Counter(symbol: String, value: Int, description: String) {
+private fun Counter(symbol: @Composable () -> Unit, value: Int, description: String) {
     val colors = LocalGameColors.current
     if (colors.isBeveled) {
         // レトロ:ドットで組んだ電光表示(消えている棒もうっすら見える)
@@ -272,7 +272,7 @@ private fun Counter(symbol: String, value: Int, description: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(symbol, fontSize = 17.sp)
+        symbol()
         Text(
             "%03d".format(value.coerceIn(-999, 99_999)),
             fontFamily = FontFamily.Monospace,

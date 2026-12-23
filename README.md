@@ -37,8 +37,8 @@ cd Minesweeper && xcodegen generate && open Minesweeper.xcodeproj
 3. `Minesweeper/` フォルダ内の 9 つの .swift ファイルをプロジェクトにドラッグ
 
 ### Mac がない場合(GitHub Actions)
-iPhone 版のコードをプッシュすると、GitHub の Mac が自動でビルドし、シミュレーターで両方のテーマの画面を撮ります。
-「Actions」タブの「iOS」から結果を見られ、画像は実行ページ下の `ios-build` からダウンロードできます。
+iPhone 版のコードをプッシュすると、GitHub の Mac が自動でビルドし、シミュレーターで実際に操作するテスト(`MinesweeperUITests/`)をして、両方のテーマの画面を撮ります。
+「Actions」タブの「iOS」から結果を見られ、画像は実行ページ下の `ios-build` からダウンロードできます(`all.png` に全画面をまとめています)。
 
 ### iPhone 実機で動かす
 iPhone を Mac に接続 → Signing & Capabilities で自分の Apple ID の Team を選ぶ → 実行先を iPhone にして ▶。

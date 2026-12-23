@@ -177,6 +177,11 @@ final class BoardScrollView: UIScrollView {
         guard let board else { return }
         zoom = clampedZoom(zoom)
         cellSize = baseCellSize * zoom
+        if palette.isBeveled {
+            // レトロ:マスを画素の整数倍にして、どのマスの縁も同じ太さにする
+            let scale = max(window?.screen.scale ?? traitCollection.displayScale, 1)
+            cellSize = max(floor(cellSize * scale), 1) / scale
+        }
 
         let pitch = cellSize + spacing
         contentSize = CGSize(
