@@ -1,0 +1,74 @@
+# iPhone 版を GitHub の Mac でビルドし、シミュレーターで起動して画面を撮る。
+# 結果と画像は、リポジトリの「Actions」タブの各実行ページから見られる
+name: iOS
+
+on:
+  push:
+    paths: ["Minesweeper/**", "project.yml", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      BUNDLE_ID: com.example.minesweeper
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: プロジェクトを作る
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate
+
+      - name: ビルド(シミュレーター用、署名なし)
+        run: |
+          set -o pipefail
+          status=0
+          xcodebuild build \
+            -project Minesweeper.xcodeproj -scheme Minesweeper \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO \
+            > build.log 2>&1 || status=$?
+          # エラーと警告を、実行ページに注釈として出す
+          grep -E '^/.*: (error|warning): ' build.log | sort -u | head -40 \
+            | sed -E "s#^$GITHUB_WORKSPACE/([^:]+):([0-9]+):[0-9]+: (error|warning): (.*)#::\3 file=\1,line=\2::\4#" || true
+          tail -30 build.log
+          exit $status
+
+      - name: シミュレーターで起動して画面を撮る
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" DerivedData/Build/Products/Debug-iphonesimulator/Minesweeper.app
+          mkdir -p screenshots
+          for theme in 0:modern 1:retro; do
+            xcrun simctl spawn "$udid" defaults write "$BUNDLE_ID" appTheme -int "${theme%%:*}"
+            xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID"
+            sleep 15
+            # 起動直後に落ちていないか確かめる
+            if ! xcrun simctl spawn "$udid" launchctl list | grep -q "$BUNDLE_ID"; then
+              echo "::error::アプリが起動後に終了しました(${theme#*:})"
+              exit 1
+            fi
+            xcrun simctl io "$udid" screenshot "screenshots/${theme#*:}.png"
+          done
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-build
+          path: |
+            screenshots/
+            build.log
+          if-no-files-found: warn

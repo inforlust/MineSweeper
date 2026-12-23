@@ -36,6 +36,10 @@ cd Minesweeper && xcodegen generate && open Minesweeper.xcodeproj
 2. 自動で作られた `ContentView.swift` と `MinesweeperApp.swift` を削除
 3. `Minesweeper/` フォルダ内の 9 つの .swift ファイルをプロジェクトにドラッグ
 
+### Mac がない場合(GitHub Actions)
+iPhone 版のコードをプッシュすると、GitHub の Mac が自動でビルドし、シミュレーターで両方のテーマの画面を撮ります。
+「Actions」タブの「iOS」から結果を見られ、画像は実行ページ下の `ios-build` からダウンロードできます。
+
 ### iPhone 実機で動かす
 iPhone を Mac に接続 → Signing & Capabilities で自分の Apple ID の Team を選ぶ → 実行先を iPhone にして ▶。
 iPhone 側で「設定 > 一般 > VPNとデバイス管理」から開発者を信頼し、「デベロッパモード」をオンにします。
